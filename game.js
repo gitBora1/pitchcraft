@@ -6,6 +6,7 @@ function bank(){try{localStorage.pitchcraft=JSON.stringify(save)}catch{}$('walle
 const fmt=x=>x.toFixed(3)
 function inspect(){
  let d=aero(p,ref)
+ if(tab===2)plots(d)
  $('note').textContent='Loaded mass '+(d.m/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. More wing reduces stall speed but adds weight and parasite drag. A larger elevator adds authority, inertia and drag. Aft CG reduces restoring moment. More payload earns a landing bonus. Feedback uses available elevator travel.'
  $('math').textContent=tab!==2?'':`Short-period estimate • fixed speed and flight path • angles in radians
 α = θ − γ     q = θ̇     Δα = α − 5°     Q = ½ρV²     ρ = 1.225 kg/m³
@@ -14,6 +15,8 @@ function inspect(){
 Cmα = 5.5(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
 Cmq = −24(420/S)(8/c)² = ${fmt(d.mq)}     Cmδ = 1.65(E/30)(420/S)(8/c) = ${fmt(d.md)}
 c = ${fmt(d.c)} m     Iyy = ${Math.round(d.I)} kg m²     Q = ${Math.round(d.Q)} Pa
+Pole equation λ² − bλ − a = 0     Δα̇ = q at fixed γ
+Step responses Q(s)/U(s) = Gs/(s² − bs − a), Δα(s)/U(s) = G/(s² − bs − a)
 Unsaturated Δθ̈ = a Δθ + b Δθ̇ + G stick
 a = QS c/Iyy (Cmα − Cmδ Kα) = ${fmt(d.a)} s⁻²
 b = QS c/Iyy (Cmq c/(2V) − Cmδ Kq) = ${fmt(d.b)} s⁻¹     G = ${fmt(d.F*d.md*.29)}
@@ -25,6 +28,7 @@ Illustrative transport model with design-specific trim. Admin changes are a free
 let sandbox
 function panel(i){
  if(mode==='run')pause()
+ releaseControls();$('analysis').hidden=i!==2;$('lab').classList.toggle('admin',i===2)
  tab=i;p=i===2?(sandbox??={...save.p}):save.p
  document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'active':'')
  $('lab').hidden=!i;$('title').textContent=i===2?'Dynamics lab · sandbox':'Airframe & avionics'
@@ -33,7 +37,7 @@ function panel(i){
  if(k==='ref'&&i!==2)continue
  let l=document.createElement('label');l.innerHTML=name+'<output></output><input type=range min='+min+' max='+max+' step='+inc+' value='+(p[k]??ref)+'>'
  let el=l.lastChild;l.querySelector('output').value=el.value
- el.oninput=()=>{l.querySelector('output').value=el.value;if(k==='ref')ref=+el.value;else p[k]=+el.value;inspect();bank();if(i===1)reset()}
+ el.name=k;el.oninput=()=>{$('pin').textContent='Set reference';l.querySelector('output').value=el.value;if(k==='ref')ref=+el.value;else p[k]=+el.value;inspect();bank();if(i===1)reset()}
  $('params').append(l)}
  function add(txt,fn,disabled=false){let b=document.createElement('button');b.textContent=txt;b.onclick=fn;b.disabled=disabled;$('shop').append(b)}
  if(i===1)for(let k of ['kq','ka']){let n=k==='kq'?.5:.25;add('Unlock '+(k==='kq'?'Kq':'Kα')+' +'+n+' · 10 ◉',()=>{save.coins-=10;save[k]+=n;p[k]=save[k];bank();reset();panel(1)},save.coins<10||save[k]>=8*n)}
@@ -42,19 +46,19 @@ function panel(i){
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>panel(i))
 function reset(){
+ releaseControls()
  mission=$('route').selectedIndex;end=8500+mission*1400
  gates=[[65,135,145,90,40],[85,210,120,190,75,35],[80,245,155,310,185,95,40]][mission].map((h,i)=>({x:2600+i*1250,h}))
  s=initial();stick=earned=0;mode='ready';$('start').textContent='Start flight';bank()
 }
-function pause(){mode='pause';$('start').textContent='Resume'}
+function pause(){releaseControls();mode='pause';$('start').textContent='Resume'}
 function toggle(){if(tab)panel(0);if(mode==='run')return pause();if(mode==='over')reset();mode='run';$('start').textContent='Pause'}
 $('route').onchange=reset;$('start').onclick=toggle;$('reset').onclick=reset
 onkeydown=e=>{if(e.target.matches('input,select'))return
  let k=e.key.length===1?e.key.toLowerCase():e.key
  if(['ArrowUp','ArrowDown',' ','w','s','r'].includes(k)){e.preventDefault();keys[k]=true;if(!e.repeat){if(k===' ')toggle();if(k==='r')reset()}}}
 onkeyup=e=>keys[e.key.length===1?e.key.toLowerCase():e.key]=false
-onblur=()=>{for(let k in keys)keys[k]=false;if(mode==='run')pause()}
-for(let b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=true};b.onlostpointercapture=()=>keys[b.dataset.k]=false}
+onblur=()=>{releaseControls();if(mode==='run')pause()}
 function finish(msg,ok=false){
  mode='over';$('start').textContent='Fly again'
  if(ok){let bonus=10+Math.floor((p.mass-160)/5);save.coins+=bonus;save.best[mission]=Math.max(save.best[mission],earned+bonus);msg+=' +'+bonus+' landing bonus · Best '+save.best[mission];bank()}
@@ -62,7 +66,7 @@ function finish(msg,ok=false){
 }
 function tick(dt){
  s.u=clip(s.u+dt*.42*((keys.w?1:0)-(keys.s?1:0)),0,1)
- stick+=dt*4*((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0)-stick)
+ stick+=dt*4*((manualStick??((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0)))-stick)
  step(s,p,stick,dt)
  for(let g of gates)if(!g.hit&&Math.hypot(g.x-s.x,g.h-s.h)<40-mission*5){g.hit=true;earned+=5;save.coins+=5;bank()}
  if(!s.air&&s.x>2350)return finish('Runway overrun · Pull earlier or reduce mass.')

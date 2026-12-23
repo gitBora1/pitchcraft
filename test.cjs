@@ -21,3 +21,27 @@ for(const end of [8500,9900,11300]){
  console.log(end,s.x,s.h,s.V,s.g*s.V,s.t*57.3)
  assert(s.air&&s.h<=0&&s.x>=end&&s.x<=end+2200&&s.g*s.V>-5&&s.V<115&&s.t>-.034&&s.t<.226)
 }
+
+// Independently integrate the linear equations and compare with both plot outputs.
+const {shortPeriod}=require('./analysis')
+const near=(x,y)=>assert(Math.abs(x-y)<1e-7*Math.max(1,Math.abs(y)),x+' differs from '+y)
+for(const model of [d,change({kq:4}),change({cg:46,ka:0,wing:540}),
+                    {...d,a:-1,b:-2},{...d,a:0},{...d,a:0,b:0}]){
+ const {a,b,F,md}=model,force=.05*F*md*.29*180/Math.PI
+ const {poles,at}=shortPeriod(model)
+ for(const [r,i] of poles){
+   near(r*r-i*i-b*r-a,0)
+   near(2*r*i-b*i,0)
+ }
+ const h=.002
+ let x=0,q=0
+ for(let j=0;j<=6000;j++){
+   if(j%250===0){let state=at(j*h);near(state[0],x);near(state[1],q)}
+   const accel=(x,q)=>a*x+b*q+force
+   const k1=accel(x,q),q2=q+h*k1/2,k2=accel(x+h*q/2,q2)
+   const q3=q+h*k2/2,k3=accel(x+h*q2/2,q3),q4=q+h*k3,k4=accel(x+h*q3,q4)
+   x+=h*(q+2*q2+2*q3+q4)/6
+   q+=h*(k1+2*k2+2*k3+k4)/6
+ }
+}
+console.log('Pole and response checks passed')

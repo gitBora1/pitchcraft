@@ -1,11 +1,83 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pitchcraft • Flight Lab</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pitchcraft · Flight Lab</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1300px;padding:0 3%;background:#091627;color:#f4f8ff;font:15px system-ui}header,nav,section,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0;justify-content:space-between}strong{font:italic 900 25px Arial;letter-spacing:-1px}em,output{color:#59dfdb}button,select{font:inherit;font-weight:650;color:inherit;background:#1c324c;border:0;border-radius:9px;padding:11px 17px;cursor:pointer;touch-action:none}button:hover,.on{background:#315271}button:disabled{opacity:.5}#start,.active{background:#60e1d3;color:#062634}#wallet{color:#ffd061;font-weight:bold}canvas{width:100%;display:block;border-radius:16px 16px 0 0}section,article{background:#12253b;padding:18px;border-radius:12px;margin-bottom:14px}section{justify-content:space-between;border-radius:0 0 16px 16px}small,footer,p{color:#aac2d8;line-height:1.65}b{display:block;font:600 21px monospace}#hint{font-weight:600;flex:1;min-width:200px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px}input{width:100%;accent-color:#59dfdb}output{float:right;font-weight:bold}h2{margin:0 0 14px}pre{white-space:pre-wrap;color:#92ebe6;line-height:1.65}footer{justify-content:space-between;padding-bottom:15px}a{color:inherit}#controls button{user-select:none}#controls{margin:12px 0} [hidden]{display:none!important}@media(max-width:700px){body{font-size:13px}button,select{padding:9px}header{padding:12px 0}b{font-size:15px}section{padding:10px;gap:7px}}
+*{box-sizing:border-box}body{margin:auto;max-width:1310px;padding:0 3%;background:#091627;color:#f4f8ff;font:15px system-ui}
+header,nav,section,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:19px 0;justify-content:space-between}strong{font:italic 900 25px Arial;letter-spacing:-1px}
+em,output{color:#59dfdb}button,select{font:inherit;font-weight:650;color:inherit;background:#1c324c;border:0;border-radius:9px;padding:11px 17px;cursor:pointer;touch-action:none}
+button:hover,.on{background:#315271}button:disabled{opacity:.5}#start,button.active{background:#60e1d3;color:#062634}#wallet{color:#ffd061;font-weight:bold}
+canvas{width:100%;display:block;border-radius:16px 16px 0 0}
+section,article{background:#12253b;padding:18px;border-radius:12px;margin-bottom:14px}
+small,footer,p{color:#aac2d8;line-height:1.65}b{display:block;font:600 20px monospace}
+#hint{font-weight:600;flex:1;min-width:200px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px 22px}input{display:block;margin:6px 0;width:100%;accent-color:#59dfdb}output{float:right;font-weight:bold}
+h2{margin:0;font-size:21px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#92ebe6;line-height:1.65}footer{justify-content:space-between;padding:0 0 15px}a{color:inherit}#controls{margin:12px 0}[hidden]{display:none!important}
+.head{justify-content:space-between;margin-bottom:17px}#analysis{margin-top:15px}
+#analysis .row{gap:10px;font-size:14px;margin-bottom:12px}#pin{margin-left:auto;padding:7px 11px}
+#stability{font-weight:750}#tuning{color:#c3d5e6;font-variant-numeric:tabular-nums}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0;background:#0a1a2d;border:1px solid #28415d;border-radius:12px;padding:14px 13px 10px}
+figcaption{font-weight:650;font-size:16px}figcaption small{float:right;font-weight:400}
+svg{display:block;width:100%;margin-top:9px;fill:#afc6dc;font:13px system-ui;font-variant-numeric:tabular-nums}
+figure b{color:#60e1d3;font-size:14px;text-align:center}#peakQ{color:#ffca69}
+#legend{font-size:13px;margin:9px 0;color:#a5bfd7}details{padding:10px 0}summary{cursor:pointer;font-weight:650}
+#deck{display:grid;grid-template-columns:86px 1fr 86px;border-radius:0 0 16px 16px;padding:12px 18px;gap:18px}
+#hud{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;text-align:center}
+.lever{background:#08192b;border:1px solid #304b66;border-radius:12px;display:grid;grid-template-rows:20px 1fr 21px;align-items:center;text-align:center;height:145px;padding:5px 0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;position:relative;color:#61e1d3}
+.lever span{font-size:10px;font-weight:800;letter-spacing:1px;color:#bdcee2}.lever b{font-size:14px}
+.track{position:relative;height:calc(100% - 16px);width:46px;margin:auto;background:repeating-linear-gradient(to bottom,#57718b 0 1px,transparent 1px 12.5%);border-bottom:1px solid #57718b}
+.track:before,.track:after{content:"";position:absolute;left:17px;width:12px;inset-block:0;background:#243d56;border-radius:5px}
+.track:after{background:currentColor;top:var(--from,100%);bottom:var(--to,0%)}
+.track i{display:block;position:absolute;left:2px;width:42px;height:13px;top:var(--at,100%);transform:translateY(-50%);border-radius:4px;background:currentColor;box-shadow:0 2px 4px #000a;z-index:1;border:1px solid #fff9}
+.track i:after{content:"";display:block;margin:5px auto;width:23px;height:1px;background:#10253a}
+#stick{color:#ffca69;--at:50%}#stick .track:before{background:linear-gradient(#243d56 48%,white 48% 52%,#243d56 52%)}
+.lever:focus-visible{outline:2px solid white}
+#keys{font-size:13px}kbd{font:bold 13px monospace;background:#1d334b;color:#dceaf6;padding:4px 7px;border-radius:5px}
+.touch{display:none}
+@media(max-width:950px){#hud{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:repeat(3,1fr)}.charts{gap:6px}figure{padding:10px 5px}figcaption{font-size:14px}figcaption small{display:block;float:none}}
+@media(pointer:coarse){.touch{display:inline}#keys{display:none}}
+@media(max-width:700px){
+body{font-size:13px;padding:0 2%}button,select{padding:9px}header{padding:12px 0;gap:9px}strong{font-size:21px}nav{gap:4px}b{font-size:15px}section,article{padding:10px;gap:7px}#deck{padding:9px 6px;grid-template-columns:65px 1fr 65px;gap:5px}#hud{grid-template-columns:repeat(2,1fr);gap:10px 2px}#hud b{font-size:13px}.lever{height:164px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}h2{font-size:17px}.charts{grid-template-columns:1fr}figure{padding:10px 12px}figcaption small{float:right}#controls{gap:7px}#hint{flex-basis:100%}#route{max-width:46%}
+#analysis .row{font-size:12px}#pin{margin:0}#tuning{flex:1}#lab .head{gap:8px}.head button{font-size:12px}#lab.admin #params{position:sticky;top:0;background:#12253b;padding:7px 0;z-index:2;border-bottom:1px solid #304b66}
+}
+@media(max-width:525px){nav{order:3;flex-basis:100%}nav button{flex:1}}
+@media(orientation:landscape) and (max-height:540px){
+body{padding:0 1%}header{padding:5px 0}header button,#controls button,#route{padding:6px 9px;font-size:12px}strong{font-size:17px}
+#cockpit{position:relative;width:100%;background:#10253a;border-radius:12px;overflow:hidden}
+#scene{width:calc(100% - 150px);max-height:calc(100dvh - 128px);object-fit:contain;margin:auto}
+#deck{padding:5px 76px;display:block;margin:0}.lever{position:absolute;bottom:7px;width:64px;height:80%;max-height:205px}#throttle{left:5px}#stick{right:5px}#hud{grid-template-columns:repeat(6,1fr);gap:2px}#hud b{font-size:13px}#hud small{font-size:10px}#controls{margin:5px 0;gap:6px}#hint{font-size:11px;min-width:130px;flex:1}#lab.admin #params{position:static}}
+
+@media(max-width:600px) and (orientation:portrait){
+ .lever{height:clamp(151px,24dvh,215px)}
+ #deck{grid-template-columns:18% 1fr 18%}
+ #controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ #route{max-width:100%;width:100%}#hint{grid-column:1/-1}
+}
+@media(max-width:360px){#hud small{font-size:10px}#hud b{font-size:11px}}
 </style>
 <header><strong><em>✈</em> PITCHCRAFT</strong><nav><button class=active>Flight</button><button>Hangar</button><button>Admin</button></nav><span id=wallet></span></header>
-<article id=lab hidden><h2 id=title></h2><div class=grid id=params></div><p id=note></p><div class=row id=shop></div><pre id=math></pre></article>
-<canvas width=1200 height=480 id=scene></canvas><section id=hud></section>
+<article id=lab hidden>
+<div class="row head"><h2 id=title></h2><div class=row id=shop></div></div>
+<div class=grid id=params></div>
+<div id=analysis hidden>
+<div class=row><span id=stability></span><span id=tuning></span><button id=pin title="Keep these curves and poles for comparison">Set reference</button></div>
+<div class=charts>
+<figure><figcaption>Pole map <small>Imaginary (rad/s)</small></figcaption><svg role=img aria-label="Closed-loop pole map" id=poles viewBox="0 0 360 218"></svg><b id=roots></b></figure>
+<figure><figcaption>Pitch rate · q <small>°/s</small></figcaption><svg role=img aria-label="Pitch rate step response" id=rate viewBox="0 0 360 218"></svg><b id=peakQ></b></figure>
+<figure><figcaption>Angle of attack · Δα <small>° from trim</small></figcaption><svg role=img aria-label="Angle of attack step response" id=alpha viewBox="0 0 360 218"></svg><b id=peakA></b></figure>
+</div>
+<p id=legend>5% pull step from 5° trim · Fixed speed and flight path · Solid lines and × show the current design. Dashed lines and ○ show the reference. Red shading marks unstable poles.</p>
+<details><summary>Model &amp; equations</summary><pre id=math></pre></details>
+</div>
+<p id=note></p></article>
+<div id=cockpit><canvas width=1200 height=480 id=scene></canvas>
+<section id=deck>
+<div class=lever id=throttle tabindex=0 role=slider aria-label="Throttle percent" aria-orientation=vertical aria-valuemin=0 aria-valuemax=100 aria-valuenow=0><span>THR</span><div class=track><i></i></div><b>0%</b></div>
+<div id=hud></div>
+<div class=lever id=stick tabindex=0 role=slider aria-label="Stick, positive pulls nose up" aria-orientation=vertical aria-valuemin=-100 aria-valuemax=100 aria-valuenow=0><span>STICK</span><div class=track><i></i></div><b>Neutral</b></div>
+</section></div>
 <div class=row id=controls><select id=route aria-label=Mission><option>01 · Coastal daylight</option><option>02 · Sunset arcade</option><option>03 · Alpine airfield</option></select><button id=start>Start flight</button><button id=reset>↻ Restart</button><span id=hint></span></div>
-<footer><div class=row id=keys><button data-k=w>W ＋</button><button data-k=s>S −</button>Throttle <button data-k=ArrowDown>↓ Pull</button><button data-k=ArrowUp>↑ Push</button>Stick</div><span>Space · Pause &nbsp; / &nbsp; R · Restart &nbsp; / &nbsp; <a href="v1.0.0.html">v1.0.0</a></span></footer>
-<script src=model.js></script><script src=game.js></script><script src=draw.js></script></html>
-
+<footer><div id=keys><kbd>W</kbd> <kbd>S</kbd> Throttle &nbsp; <kbd>↓</kbd> Pull &nbsp; <kbd>↑</kbd> Push &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; R to restart</div><span class=touch>Slide THR up to accelerate. Drag STICK down to pull, up to push. Release to center.</span><a href="v1.1.0.html">v1.1.0</a></footer>
+<script src=model.js></script><script src=analysis.js></script><script src=game.js></script><script src=plots.js></script><script src=levers.js></script><script src=draw.js></script></html>
