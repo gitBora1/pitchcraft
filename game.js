@@ -1,19 +1,19 @@
 const $=id=>document.getElementById(id),ctx=$('scene').getContext('2d'),keys={},base={mass:190,wing:420,tail:30,cg:28,kq:.6,ka:.25}
 let save={coins:0,kq:1,ka:.5,p:{...base},best:[0,0,0]}
 try{Object.assign(save,JSON.parse(localStorage.pitchcraft))}catch{}
-let p=save.p,s,mode,tab=0,mission,gates,end,earned,stick,ref=95
-function bank(){try{localStorage.pitchcraft=JSON.stringify(save)}catch{}$('wallet').textContent='◉  '+save.coins+' coins'}
+let p=save.p,s,mode,run,tab=0,mission,gates,end,earned,stick,ref=95
+function bank(){try{localStorage.pitchcraft=JSON.stringify(save)}catch{}$('wallet').textContent='◉  '+save.coins+(save.coins===1?' coin':' coins')}
 const fmt=x=>x.toFixed(3)
 function inspect(){
  let d=aero(p,ref)
  if(tab===2)plots(d)
- $('note').textContent='Reference mass '+(d.refMass/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. Mass sets T₂ and the AoA bias. Larger wings increase CLα. At fixed speed, more mass moves the pitch-rate zero toward the origin. Aft CG reduces restoring stiffness. A larger elevator increases control authority and drag.'
+ $('note').textContent='Reference mass '+(d.refMass/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. Mass sets T₂ and the AoA bias. Faster flight and larger wings reduce level-flight AoA. At fixed speed, more mass moves the pitch-rate zero toward the origin. Aft CG reduces restoring stiffness. A larger elevator increases control authority and drag.'
  $('math').textContent=tab!==2?'':`Local transfer functions · fixed speed, small disturbances, no saturation or gusts
 Q = ½ρV² = ${fmt(d.Q)} Pa    ρ = 1.225 kg/m³    CLα = 5.5 √(S/420) = ${fmt(d.A)}/rad
 m = ${Math.round(d.m)} kg    S = ${d.S} m²    c = ${fmt(d.c)} m    Iyy = 14 mref + 200000 E = ${Math.round(d.I)} kg m²
 E = elevator area / 30 m² = ${fmt(d.E)}    stk = 0.32 E × fractional stick travel
 T₂ = m V/(Q S CLα) = ${d.T.toFixed(5)} s    V = ${ref} m/s    q zero = −1/T₂ = ${fmt(-1/d.T)} s⁻¹
-δα [°] = Q S CLα/(m g) = ${fmt(d.bias/rad)}°    g = 9.81 m/s²
+δα = m g/(Q S CLα) = ${d.bias.toFixed(5)} rad = ${fmt(d.bias/rad)}°    g = 9.81 m/s²
 αactual = α + δα     γ = θ − αactual
 The bias is constant at a fixed test speed. The step plots show changes from that operating point.
 Cmα = CLα(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
@@ -38,6 +38,7 @@ function panel(i){
  tab=i;p=i===2?(sandbox??={...save.p}):save.p
  document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'active':'')
  $('lab').hidden=!i;$('title').textContent=i===2?'Dynamics lab · sandbox':'Airframe & avionics'
+ $('paintBar').hidden=i!==1;if(i===1)paintShop()
  $('params').replaceChildren();$('shop').replaceChildren()
  for(let [k,name,min,max,inc] of [['mass','Mass · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq · s⁻¹',0,i===2?4:save.kq,.05],['ka','AoA Kα · s⁻²',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
  if(k==='ref'&&i!==2)continue
@@ -67,7 +68,7 @@ $('music').onclick=()=>{
 function reset(){
  releaseControls()
  mission=$('route').selectedIndex;end=8500+mission*1400
- gates=[[65,135,145,90,40],[85,210,120,190,75,35],[80,245,155,310,185,95,40]][mission].map((h,i)=>({x:2600+i*1250,h}))
+ gates=course(mission,end);run=newRun()
  s=initial();s.level=mission;stick=earned=0;mode='ready';$('start').textContent='Start flight';bank();music()
 }
 function pause(){releaseControls();mode='pause';$('start').textContent='Resume';music()}
@@ -97,6 +98,8 @@ onblur=()=>{releaseControls();if(mode==='run')pause()}
 function finish(msg,ok=false){
  mode='over';$('start').textContent='Fly again';music()
  if(ok){
+   const rank=gradeRun(run,gates.length)
+   save.stars[mission]=Math.max(save.stars[mission],rank)
    const short=landingBonus(s.dist),bonus=16+short
    save.coins+=bonus;save.best[mission]=Math.max(save.best[mission],earned+bonus)
    msg+=' · '+Math.round(s.dist)+' m roll · +'+bonus+' coins ('+short+' short-roll) · Best '+save.best[mission];bank()
@@ -114,9 +117,8 @@ function tick(dt){
    }
    return
  }
- for(let g of gates)if(!g.hit&&Math.hypot(g.x-s.x,g.h-s.h)<40-mission*5){
-   g.hit=true;earned+=5;save.coins+=5;bank();s.flash=s.time+.7
- }
+ const coins=collect(s,gates,run,mission)
+ if(coins){earned+=coins;save.coins+=coins;bank();playPickup()}
  if(!s.air&&s.x>2350)return finish('Runway overrun · Pull earlier or add wing area.')
  if(s.air&&s.h<=0){
    contact(s,end)
@@ -137,7 +139,7 @@ function flightInfo(next){
  else if(!s.air)tip='Full throttle · Pull at '+Math.ceil(aero(p,90).vs*2.22)+' kt'
  else if(s.alpha>.262||s.V<aero(p,s.V).vs)tip='STALL · Push down and add thrust'
  else if(end-s.x<2200&&!s.down)tip='Extend landing gear · G'
- else if(next)tip='Ring '+next.h+' m high in '+Math.round(next.x-s.x)+' m · '+(s.down&&s.x<3300?'G to retract gear':'Aim for 170–190 kt')
- else tip='Land · Sink ≤ 5.5 m/s · Pitch −3° to 14° · Under 224 kt'
+ else if(next)tip=(next.high!==null?'Gold '+next.h+' m / Diamond '+next.high+' m':'Gold '+next.h+' m')+' · '+Math.max(0,Math.round(next.x-s.x))+' m ahead'
+ else tip='Follow the chevrons · Sink ≤ 5.5 m/s · Under 224 kt'
  $('hint').textContent=tip
 }

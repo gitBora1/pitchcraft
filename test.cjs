@@ -5,10 +5,12 @@ const d=aero(p,95),change=x=>aero({...p,...x},95)
 assert(change({mass:215}).T>d.T)
 assert(change({wing:500}).T<d.T)
 assert(change({wing:500}).A>d.A&&change({wing:320}).A<d.A)
-assert(change({wing:500}).bias>d.bias&&change({mass:215}).bias<d.bias)
-assert.equal(d.bias,d.Q*d.S*d.A/(d.m*9.81)*rad)
+assert(change({wing:500}).bias<d.bias&&change({mass:215}).bias>d.bias)
+assert.equal(d.bias,d.m*9.81/(d.Q*d.S*d.A))
 assert(change({cg:36}).K<d.K)
 assert(change({tail:45}).E>d.E)
+assert.equal(aero(p,190).bias,d.bias/4)
+assert.equal(aero(p,0).bias,0)
 assert.equal(d.T,d.m*95/(d.Q*d.S*d.A))
 assert.equal(d.stiffness,d.K+p.ka)
 assert.equal(d.damping,d.B+p.kq)
@@ -65,7 +67,7 @@ for(const level of [0,1,2]){
    step(s,p,s.air?Math.max(-1,Math.min(1,cmd)):s.V<70?0:1,1/120)
    near(s.t-s.alpha,s.g)
    near(s.alpha,s.rawAlpha+s.bias)
-   near(s.bias,aero(p,s.V).bias)
+   near(s.bias,s.air?aero(p,s.V).bias:0)
    wind=Math.max(wind,Math.abs(s.wind))
    if(s.air&&s.h<=0)break
  }
@@ -95,3 +97,50 @@ for(const [fault,props] of [['Hard landing',{g:-.13}],['Short of the runway',{x:
  assert.equal(s.fault,fault)
 }
 console.log('Continuous rollout checks passed')
+
+const {course,newRun,collect,gradeRun}=require('./routes')
+for(const level of [0,1,2])for(const top of [false,true]){
+ const end=8500+level*1400,s=initial(),gates=course(level,end),run=newRun()
+ s.level=level
+ let raised=false,extended=false,score=0
+ const path=[{x:700,h:0},...gates.map(g=>({x:g.x,h:top&&g.high!==null?g.high:g.h})),{x:end-800,h:50},{x:end+580,h:-4}]
+ for(let i=0;i<24000;i++){
+   const ahead=360
+   const x=s.x+ahead
+   let j=path.findIndex(pt=>pt.x>x)
+   if(j<1)j=path.length-1
+   const a=path[j-1],b=path[j]
+   const target=a.h+(b.h-a.h)*(x-a.x)/(b.x-a.x)
+   const desired=Math.atan2(target-s.h,ahead)
+   const cmd=4.4*(desired-s.g)-2.7*s.r
+   s.u=Math.max(0,Math.min(1,.21+(88-s.V)*.075))
+   if(s.air&&s.h>20&&!raised){raised=gearSwitch(s)}
+   if(s.air&&s.x>end-1900&&!extended){extended=gearSwitch(s)}
+   step(s,p,s.air?Math.max(-1,Math.min(1,cmd)):s.V<70?0:1,1/120)
+   score+=collect(s,gates,run,level)
+   if(s.air&&s.h<=0)break
+ }
+ assert.equal(run.count,gates.length)
+ assert.equal(run.record,gates.length)
+ assert.equal(run.boost,3)
+ assert.equal(gradeRun(run,gates.length),top?3:2)
+ assert.equal(contact(s,end),'')
+ s.brake=true
+ for(let i=0;i<4000&&s.V>0;i++)step(s,p,0,1/120)
+ assert.equal(s.V,0)
+ assert.equal(s.fault,'')
+ console.log('Route',level,top?'high':'gold',run.count,'pickups',score,'coins')
+}
+
+const testRoute=course(0,8500),streak=newRun()
+for(let i=0;i<6;i++){
+ const s={...initial(),air:true,x:testRoute[i].x,h:testRoute[i].h,time:i}
+ assert(collect(s,testRoute,streak,0)>0)
+ assert.equal(collect(s,testRoute,streak,0),0)
+}
+assert.equal(streak.boost,2)
+assert.equal(streak.magnetUntil,10)
+assert(collect({air:true,x:testRoute[6].x,h:testRoute[6].h-70,time:6},testRoute,streak,0)>0)
+collect({air:true,x:testRoute[7].x+90,h:5,time:12},testRoute,streak,0)
+assert.equal(streak.boost,1)
+assert.equal(streak.chain,0)

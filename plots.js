@@ -78,7 +78,7 @@ function plots(d){
  for(const [id,axis] of [['peakQ',1],['peakA',0],['peakG',2]]){
    $(id).textContent='Peak  '+series.map(item=>number(extreme(item,axis))+(axis===1?' °/s':'°')).join('  /  ')
  }
- $('tuning').textContent='CLα '+fmt(d.A)+' /rad  ·  δα '+(d.bias/rad).toFixed(2)+'°  ·  T₂ '+d.T.toFixed(3)+' s  ·  q zero '+fmt(-1/d.T)+' s⁻¹  ·  '+(live.A>0?'ωsp '+fmt(Math.sqrt(live.A))+' rad/s  ·  ζ '+fmt(live.B/(2*Math.sqrt(live.A))):'No restoring stiffness')
+ $('tuning').textContent='CLα '+fmt(d.A)+' /rad  ·  δα '+d.bias.toFixed(4)+' rad ('+(d.bias/rad).toFixed(2)+'°)  ·  T₂ '+d.T.toFixed(3)+' s  ·  q zero '+fmt(-1/d.T)+' s⁻¹  ·  '+(live.A>0?'ωsp '+fmt(Math.sqrt(live.A))+' rad/s  ·  ζ '+fmt(live.B/(2*Math.sqrt(live.A))):'No restoring stiffness')
  $('legend').textContent='Solid × '+tags[0]+(series.length>1?'    /    Dashed ○ '+tags[1]:'')+'    ·    ◇ Pitch-rate zero. q and Δα share the short-period poles. Δγ also has the square pole at zero. Red shading marks the unstable half-plane.'
 }
 $('pin').onclick=()=>{reference=aero(p,ref);$('compare').value='reference';inspect();$('pin').textContent='Reference set'}

@@ -64,18 +64,9 @@ const portrait=matchMedia('(max-width: 600px) and (orientation: portrait)')
 function draw(){
  const compact=portrait.matches,width=compact?720:1200,cx=compact?212:285
  if(C.canvas.width!==width)C.canvas.width=width
- let [top,light,far,near,sea,livery]=[['#40b4ed','#fff8da','#76afc6','#337e89','#16babc','#087995'],['#624596','#ffb179','#bb6a89','#59477d','#473b72','#ed5134'],['#318ad9','#eefbff','#84a8ce','#375d82','#b8dcec','#db3445']][mission]
- let sky=C.createLinearGradient(0,0,0,365);sky.addColorStop(0,top);sky.addColorStop(1,light);rect(0,0,1200,480,sky)
- oval(width-249,119,74,74,'#ffffff29');oval(width-249,119,56,56,mission===1?'#ffe08a':'#fffbce')
- for(let i=0;i<8;i++){let x=(i*243+3600-s.x*.042)%1800-200,y=85+i*47%125;oval(x,y,90,10,'#ffffffbb');oval(x-19,y-9,38,16,'#ffffffbb');oval(x+17,y-16,27,22,'#ffffffbb')}
- for(let j=0;j<2;j++)for(let i=-1;i<8;i++){
- let x=i*238-s.x*(j?.12:.045)%238,y=185+65*j+37*Math.sin(i*4+j)
- C.save();C.translate(x,y);shape(j?near:far,'M-220 222L-103 75L-70 62L0 0L86 73L110 68L250 222Z')
- shape('#10274520','M0 0L86 73L110 68L250 222H80Z')
- if(mission===2&&!j)shape('#f2fbff','M-70 62L0 0L86 73L24 43L8 54L-12 35Z');C.restore()}
- rect(0,355,1200,125,sea)
- for(let i=0;i<64;i++)rect((i*183+16000-s.x*.26)%1400-120,357+i*31%120,15+i%7*12,2,'#ffffff45')
- let scale=.83,Y=399-Math.min(180,s.h*scale),ground=Y+s.h*scale,X=x=>cx+(x-s.x)*scale
+ const livery=paints[save.paint]?.[1]||['#087995','#ed5134','#db3445'][mission]
+ landscape(width)
+ let scale=.83,Y=399-Math.min(99,s.h*scale),ground=Y+s.h*scale,X=x=>cx+(x-s.x)*scale
  // A textured shoulder keeps the ground moving under the wheels after an overrun.
  if(ground<480){
    rect(0,ground,width,90,mission===2?'#c3dadd':'#688651')
@@ -112,31 +103,28 @@ function draw(){
    rect(cx-131,158,262,8,'#425973')
    rect(cx-131,158,262*remain/2200,8,remain<450?'#ff9471':'#60e1d3')
  }
- if(!s.roll)for(let g of gates){if(g.hit)continue;let x=X(g.x),y=ground-39-g.h*scale;if(x<0||x>1260)continue
- C.beginPath();C.arc(x,y,(40-mission*5)*scale,0,7);C.lineWidth=7;C.strokeStyle='#ffbe28';C.stroke();C.lineWidth=2;C.strokeStyle='#fff2aa';C.stroke();label('+5',x-12,y+6,17,'#704522')}
+ trails(X,ground,scale,width,cx,Y-39)
+ if(s.air&&s.x>end-2400&&s.x<end+580&&s.h<350){
+   // Approach guidance passes through the last trail and reaches the runway in the touchdown zone.
+   for(let x=end-2200;x<end+580;x+=110){
+     const h=x<=end-800?50+(end-800-x)*(gates.at(-1).h-50)/1400:Math.max(0,(end+580-x)*50/1380)
+     const px=X(x),py=ground-39-h*scale
+     if(px<cx||px>width||py<65||py>478)continue
+     const color=Math.abs(h-s.h)<18?'#8bffc1':'#fff9d2'
+     line(px-6,py-4,px,py,color,3);line(px,py,px-6,py+4,color,3)
+   }
+ }
  if(s.h<100)oval(cx-5,ground+8,145,8,'#10203944')
  const offset=(p.cg-28)*.9
  const contactX=(s.t>=0?-26:95)+offset
  const clearance=s.skid?31:1.18*(33.2*Math.cos(s.t)-contactX*Math.sin(s.t))
  const bodyY=Y-(s.air?39:clearance)
  C.save();C.translate(cx,bodyY);C.rotate(-s.t);C.translate(offset,0);jet(livery);C.restore()
+ sparks(cx,bodyY)
  if($('overlay').checked)flightOverlay(cx,bodyY,width,compact)
- if(compact){
-   rect(12,12,696,56,'#0c223ad9')
-   label(s.roll?'ROLL OUT':'RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND'),28,49,23)
-   rect(230,39,340,4,'#ffffff55')
-   rect(230,39,340*clip(s.x/end,0,1),4,'#55e5d1')
-   for(let g of gates)oval(230+340*g.x/end,41,6,6,g.hit?'#5cecd7':'#ffd05c')
-   oval(230+340*clip(s.x/end,0,1),41,8,8,'white')
-   label('◉  '+earned,610,49,23)
- }else{
- rect(24,20,1150,42,'#0c223acc');label($('route').selectedOptions[0].text,42,47,17)
- rect(315,40,525,3,'#ffffff55');rect(315,40,525*clip(s.x/end,0,1),3,'#55e5d1')
- for(let g of gates)oval(315+525*g.x/end,41,5,5,g.hit?'#5cecd7':'#ffd05c')
- oval(315+525*clip(s.x/end,0,1),41,7,7,'white')
- label((s.roll?'ROLL OUT':'RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND NOW'))+'     ◉  '+earned,875,47)
- }
- let next=gates.find(g=>!g.hit&&g.x>s.x)
+ ribbon(width,compact)
+ briefing(width,compact)
+ let next=gates.find(g=>!g.hit&&!g.missed)
  flightInfo(next)
  showControls()
  let hud=[['Airspeed',s.V*1.944,'kt'],['Altitude',s.h,'m'],['Vertical speed',s.V*Math.sin(s.g),'m/s'],['Pitch',s.t/rad,'°'],['AoA',s.alpha/rad,'°'],['Pitch rate',s.q/rad,'°/s']]

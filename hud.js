@@ -1,9 +1,8 @@
-// One angular scale for the horizon, pitch datum and flight-path marker.
-// Expand the field of view on large excursions to keep both symbols visible.
+// Fixed aircraft datum. The earth-referenced ladder slides behind it.
 function ladder(theta,gamma){
- const scale=Math.min(3.6,43/Math.max(1,Math.abs(theta/rad),Math.abs(gamma/rad)))
- const y=angle=>63-scale*angle/rad
- return {scale,y,pitchY:y(theta),pathY:y(gamma)}
+ const scale=3.6
+ const y=angle=>63+scale*(theta-angle)/rad
+ return {scale,y,pitchY:63,pathY:y(gamma)}
 }
 function flightOverlay(cx,cy,width,compact){
  const pitch='#ffcf61',path='#63ffcd',aoa='#ff9bca'
@@ -53,8 +52,8 @@ function flightOverlay(cx,cy,width,compact){
  txt('θ '+deg(s.t),235,26,pitch);txt('γ '+deg(s.g),235,52,path);txt('α '+deg(s.alpha),235,78,aoa)
  txt('ALT',18,85);txt(Math.round(s.h)+' M',13,108,paper)
  C.save();C.beginPath();C.rect(86,7,148,112);C.clip()
- const mid=156,angles=ladder(s.t,s.g),py=angles.pitchY,fy=angles.pathY
- const spacing=angles.scale<1.25?20:angles.scale<2.6?10:5
+ const mid=156,angles=ladder(s.t,s.g),py=angles.pitchY,fy=clip(angles.pathY,17,109)
+ const spacing=5
  for(let a=-100;a<=100;a+=spacing){
    const y=angles.y(a*rad)
    if(y<9||y>116)continue
@@ -67,6 +66,10 @@ function flightOverlay(cx,cy,width,compact){
  const w=[[107,py],[130,py],[142,py+8],[156,py],[170,py+8],[182,py],[205,py]]
  stroke(w,'#112638',5);stroke(w,pitch,2.6)
  C.fillStyle='#0a2533';C.beginPath();C.arc(mid,fy,7,0,Math.PI*2);C.fill()
+ if(fy!==angles.pathY){
+   const dir=Math.sign(angles.pathY-fy)
+   stroke([[mid-6,fy+dir*3],[mid,fy+dir*8],[mid+6,fy+dir*3]],path)
+ }
  C.beginPath();C.arc(mid,fy,7,0,Math.PI*2);C.strokeStyle=path;C.lineWidth=2.5;C.stroke()
  for(let sign of [-1,1])stroke([[mid+sign*7,fy],[mid+sign*18,fy]],path)
  stroke([[mid,fy-7],[mid,fy-15]],path)
@@ -75,5 +78,5 @@ function flightOverlay(cx,cy,width,compact){
  txt('GUST '+(s.wind>=0?'+':'')+deg(s.wind),14,143)
  txt(s.roll?'ROLL '+Math.round(s.dist)+' M':s.gear===1?'GEAR DOWN':s.gear===0?'GEAR UP':'GEAR MOVING',196,143,s.gear>0?green:paper)
  C.restore()
- if(s.flash>s.time)label('+5 ◉',cx-10,cy-97,24,'#fff397')
+
 }
