@@ -7,13 +7,16 @@ const fmt=x=>x.toFixed(3)
 function inspect(){
  let d=aero(p,ref)
  if(tab===2)plots(d)
- $('note').textContent='Reference mass '+(d.refMass/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. The mass slider sets T₂ only. At fixed speed, more mass moves the pitch-rate zero toward the origin. Aft CG reduces restoring stiffness. A larger elevator increases control authority and drag.'
+ $('note').textContent='Reference mass '+(d.refMass/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. Mass sets T₂ and the AoA bias. Larger wings increase CLα. At fixed speed, more mass moves the pitch-rate zero toward the origin. Aft CG reduces restoring stiffness. A larger elevator increases control authority and drag.'
  $('math').textContent=tab!==2?'':`Local transfer functions · fixed speed, small disturbances, no saturation or gusts
-Q = ½ρV² = ${fmt(d.Q)} Pa    ρ = 1.225 kg/m³    CLα = 5.5/rad
+Q = ½ρV² = ${fmt(d.Q)} Pa    ρ = 1.225 kg/m³    CLα = 5.5 √(S/420) = ${fmt(d.A)}/rad
 m = ${Math.round(d.m)} kg    S = ${d.S} m²    c = ${fmt(d.c)} m    Iyy = 14 mref + 200000 E = ${Math.round(d.I)} kg m²
 E = elevator area / 30 m² = ${fmt(d.E)}    stk = 0.32 E × fractional stick travel
 T₂ = m V/(Q S CLα) = ${d.T.toFixed(5)} s    V = ${ref} m/s    q zero = −1/T₂ = ${fmt(-1/d.T)} s⁻¹
-Cmα = 5.5(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
+δα [°] = Q S CLα/(m g) = ${fmt(d.bias/rad)}°    g = 9.81 m/s²
+αactual = α + δα     γ = θ − αactual
+The bias is constant at a fixed test speed. The step plots show changes from that operating point.
+Cmα = CLα(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
 Cmq = −9.5(420/S)(8/c)² = ${fmt(d.mq)}    F = Q S c / Iyy = ${fmt(d.F)}
 Mα₀ = −F Cmα = ${fmt(d.K)} s⁻²    Mq₀ = −F Cmq c/(2V) = ${fmt(d.B)} s⁻¹
 Open loop     Mα = Mα₀    Mq = Mq₀
@@ -23,7 +26,7 @@ Open D₀(s) = s² + ${fmt(d.B)}s + (${fmt(d.K)})    Closed D(s) = s² + ${fmt(d
 Use each loop’s Mα and Mq in its own transfer functions. Negative Mα gives an unstable pair.
 q/stk = Mα(T₂s + 1)/D
 Δα/stk = (q/stk)/(s + 1/T₂) = Mα T₂/D
-γ = θ − α    Δθ = q/s    Δγ/stk = Mα/(s D)
+Δγ = Δθ − Δαactual    Δθ = q/s    Δγ/stk = Mα/(s D)
 The integrator in γ represents a changing flight path under a sustained step.
 Flight schedules coefficients with speed and adds trim changes, gear drag, gusts and stall loss.`
 }
@@ -36,7 +39,7 @@ function panel(i){
  document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'active':'')
  $('lab').hidden=!i;$('title').textContent=i===2?'Dynamics lab · sandbox':'Airframe & avionics'
  $('params').replaceChildren();$('shop').replaceChildren()
- for(let [k,name,min,max,inc] of [['mass','Mass for T₂ · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq · s⁻¹',0,i===2?4:save.kq,.05],['ka','AoA Kα · s⁻²',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
+ for(let [k,name,min,max,inc] of [['mass','Mass · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq · s⁻¹',0,i===2?4:save.kq,.05],['ka','AoA Kα · s⁻²',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
  if(k==='ref'&&i!==2)continue
  let l=document.createElement('label');l.innerHTML=name+'<output></output><input type=range min='+min+' max='+max+' step='+inc+' value='+(p[k]??ref)+'>'
  let el=l.lastChild;l.querySelector('output').value=el.value
@@ -70,7 +73,7 @@ function reset(){
 function pause(){releaseControls();mode='pause';$('start').textContent='Resume';music()}
 function toggle(){if(tab)panel(0);if(mode==='run')return pause();if(mode==='over')reset();mode='run';$('start').textContent='Pause';music()}
 function gear(){if(!tab&&mode==='run')gearSwitch(s)}
-function brake(){if(!tab&&mode==='run'&&s.roll)s.brake=!s.brake}
+function brake(){if(!tab&&mode==='run'&&s.roll&&!s.skid)s.brake=!s.brake}
 $('gear').onclick=gear;$('brake').onclick=brake
 $('route').onchange=()=>{reset();$('route').blur()};$('pace').onchange=()=>$('pace').blur();$('start').onclick=toggle;$('reset').onclick=reset
 onkeydown=e=>{
@@ -105,31 +108,32 @@ function tick(dt){
  stick+=dt*6*((manualStick??((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0)))-stick)
  step(s,p,stick,dt)
  if(s.roll){
-   if(s.x>end+2200)return finish('Runway overrun · Touch down earlier and brake with B')
-   if(s.V<.1){s.V=0;finish('Stopped safely',true)}
+   if(s.V===0){
+     if(s.fault)finish(s.fault+' · Stopped after '+Math.round(s.dist)+' m')
+     else finish('Stopped safely',true)
+   }
    return
  }
  for(let g of gates)if(!g.hit&&Math.hypot(g.x-s.x,g.h-s.h)<40-mission*5){
    g.hit=true;earned+=5;save.coins+=5;bank();s.flash=s.time+.7
  }
- if(!s.air&&s.x>2350)return finish('Runway overrun · Pull earlier or reduce mass.')
+ if(!s.air&&s.x>2350)return finish('Runway overrun · Pull earlier or add wing area.')
  if(s.air&&s.h<=0){
-   s.h=0;const fail=contact(s,end)
-   if(fail)finish(fail)
-   else releaseControls()
- }else if(s.x>end+2200||Math.abs(s.t)>1.4||Math.abs(s.g)>1.42||s.V>195)finish('Flight envelope or runway exceeded')
+   contact(s,end)
+   releaseControls()
+ }else if(s.x>end+5000||Math.abs(s.t)>1.4||Math.abs(s.g)>1.42||s.V>195)finish('Flight envelope or runway exceeded')
 }
 function flightInfo(next){
  const gearText=s.gear===1&&s.down?'Down':s.gear===0&&!s.down?'Up':s.down?'Extending':'Retracting'
  $('gear').textContent='G · Gear '+gearText
  $('gear').disabled=mode!=='run'||!s.air||!!tab
- $('brake').disabled=mode!=='run'||!s.roll||!!tab
+ $('brake').disabled=mode!=='run'||!s.roll||s.skid||!!tab
  $('brake').textContent=s.brake?'B · Braking':'B · Brake'
  $('brake').classList.toggle('active',s.brake)
  if(mode==='over')return
  let tip
  if(mode==='pause')tip='Paused'
- else if(s.roll)tip=(s.brake?'Braking':'Press B to brake')+' · Roll '+Math.round(s.dist)+' m · '+Math.round(end+2200-s.x)+' m left'
+ else if(s.roll)tip=(s.fault?s.fault+' · ':'')+(s.skid?'Sliding':s.brake?'Braking':'Press B to brake')+' · Roll '+Math.round(s.dist)+' m · '+Math.round(s.V*1.944)+' kt'
  else if(!s.air)tip='Full throttle · Pull at '+Math.ceil(aero(p,90).vs*2.22)+' kt'
  else if(s.alpha>.262||s.V<aero(p,s.V).vs)tip='STALL · Push down and add thrust'
  else if(end-s.x<2200&&!s.down)tip='Extend landing gear · G'

@@ -4,6 +4,9 @@ const p={mass:190,wing:420,tail:30,cg:28,kq:.6,ka:.25}
 const d=aero(p,95),change=x=>aero({...p,...x},95)
 assert(change({mass:215}).T>d.T)
 assert(change({wing:500}).T<d.T)
+assert(change({wing:500}).A>d.A&&change({wing:320}).A<d.A)
+assert(change({wing:500}).bias>d.bias&&change({mass:215}).bias<d.bias)
+assert.equal(d.bias,d.Q*d.S*d.A/(d.m*9.81)*rad)
 assert(change({cg:36}).K<d.K)
 assert(change({tail:45}).E>d.E)
 assert.equal(d.T,d.m*95/(d.Q*d.S*d.A))
@@ -61,6 +64,8 @@ for(const level of [0,1,2]){
    if(s.air&&s.x>end-1900&&!extended){extended=gearSwitch(s)}
    step(s,p,s.air?Math.max(-1,Math.min(1,cmd)):s.V<70?0:1,1/120)
    near(s.t-s.alpha,s.g)
+   near(s.alpha,s.rawAlpha+s.bias)
+   near(s.bias,aero(p,s.V).bias)
    wind=Math.max(wind,Math.abs(s.wind))
    if(s.air&&s.h<=0)break
  }
@@ -72,5 +77,21 @@ for(const level of [0,1,2]){
  for(let i=0;i<15000;i++){step(s,p,0,1/120);step(coast,p,0,1/120)}
  assert(s.V===0&&s.x<end+2200&&s.dist>0&&s.dist<coast.dist)
  assert(landingBonus(s.dist)>landingBonus(coast.dist))
+ assert.equal(coast.V,0)
+ assert.equal(coast.fault,'Runway overrun')
+ assert.equal(coast.surface,'Grass')
  console.log('Braking vs coasting',Math.round(s.dist),Math.round(coast.dist))
 }
+
+for(const [fault,props] of [['Hard landing',{g:-.13}],['Short of the runway',{x:8400}],['Gear up',{gear:0,down:false}],['Missed the runway',{x:10800}]]){
+ const s={...initial(),x:8700,t:.12,g:-.04,V:85,air:true,...props}
+ assert.equal(contact(s,8500),fault)
+ const touchdown=s.V
+ for(let j=0;j<120;j++)step(s,p,0,1/120)
+ assert(s.roll&&s.dist>70&&s.V>0&&s.V<touchdown)
+ s.brake=true
+ for(let j=0;j<6000&&s.V>0;j++)step(s,p,0,1/120)
+ assert.equal(s.V,0)
+ assert.equal(s.fault,fault)
+}
+console.log('Continuous rollout checks passed')

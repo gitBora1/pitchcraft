@@ -15,6 +15,7 @@ function jet(color){
    }
    for(let x of [-26,-18,-10,95]){
      oval(x,29,4.2,4.2,'#122238');oval(x,29,2.2,2.2,'#879aaa');oval(x,29,.9,.9,'#324862')
+     oval(x+2.5*Math.cos(s.x/1.2),29+2.5*Math.sin(s.x/1.2),.7,.7,'white')
    }
    C.restore()
  }
@@ -75,13 +76,21 @@ function draw(){
  rect(0,355,1200,125,sea)
  for(let i=0;i<64;i++)rect((i*183+16000-s.x*.26)%1400-120,357+i*31%120,15+i%7*12,2,'#ffffff45')
  let scale=.83,Y=399-Math.min(180,s.h*scale),ground=Y+s.h*scale,X=x=>cx+(x-s.x)*scale
+ // A textured shoulder keeps the ground moving under the wheels after an overrun.
+ if(ground<480){
+   rect(0,ground,width,90,mission===2?'#c3dadd':'#688651')
+   for(let i=0;i<65;i++){
+     const z=(i*137+40000-s.x*scale)%(width+50)-25
+     rect(z,ground+5+(i*23)%72,12+i%15,3,'#233e423a')
+   }
+ }
  for(let [a,b] of [[-700,2350],[end,end+2200]]){
  let x=X(a),w=(b-a)*scale
  if(x>1250||x+w<0)continue
  for(let i=0;i<32;i++){let z=x+i*86;if(mission===2){C.save();C.translate(z,ground);shape('#215766','M-22 0L0 -75L22 0Z');C.restore()}else{rect(z,ground-26,82,26,'#8099ab');rect(z,ground-22,80,7,'#304962')}}
  let z=x+795;rect(z,ground-100,19,100,'#e0e9ed');rect(z-12,ground-117,44,20,'#2b4b67');rect(z-14,ground-120,48,4,livery);rect(z+8,ground-145,2,25,'#364962')
  rect(x,ground,w,100,'#344359');rect(x,ground,w,5,'white');rect(x,ground+62,w,22,'#253449')
- for(let i=0;i<w;i+=100){rect(x+i,ground+25,57,5,'white');oval(x+i,ground-3,4,4,'#ffe56e')}
+ for(let i=0;i<w;i+=100){rect(x+i,ground+25,Math.min(57,w-i),5,'white');oval(x+i,ground-3,4,4,'#ffe56e')}
  for(let i=0;i<8;i++)rect(x+12+i*13,ground+8,7,43,'white')
  }
  if(s.air&&Math.abs(s.wind)>.5*rad){
@@ -93,19 +102,28 @@ function draw(){
    C.restore()
  }
  if(s.roll){
-   const remain=end+2200-s.x
-   rect(cx-103,117,206,56,'#081c31ed')
-   label('RWY LEFT   '+Math.round(remain)+' m',cx-91,140,16)
-   rect(cx-90,151,180,7,'#425973');rect(cx-90,151,180*clip(remain/2200,0,1),7,remain<450?'#ff9471':'#60e1d3')
+   const remain=clip(end+2200-s.x,0,2200)
+   const status=s.V===0?'STOPPED':s.skid?'SLIDING':s.brake?'BRAKING':'COASTING'
+   rect(cx-147,94,294,93,'#081c31ee')
+   label(status,cx-131,119,17,s.brake?'#ffcf61':'#65e8da')
+   label(s.surface.toUpperCase(),cx+36,119,15)
+   label('Roll '+Math.round(s.dist)+' m',cx-131,144,16)
+   label(Math.round(remain)+' m left',cx+24,144,16)
+   rect(cx-131,158,262,8,'#425973')
+   rect(cx-131,158,262*remain/2200,8,remain<450?'#ff9471':'#60e1d3')
  }
- for(let g of gates){if(g.hit)continue;let x=X(g.x),y=ground-39-g.h*scale;if(x<0||x>1260)continue
+ if(!s.roll)for(let g of gates){if(g.hit)continue;let x=X(g.x),y=ground-39-g.h*scale;if(x<0||x>1260)continue
  C.beginPath();C.arc(x,y,(40-mission*5)*scale,0,7);C.lineWidth=7;C.strokeStyle='#ffbe28';C.stroke();C.lineWidth=2;C.strokeStyle='#fff2aa';C.stroke();label('+5',x-12,y+6,17,'#704522')}
  if(s.h<100)oval(cx-5,ground+8,145,8,'#10203944')
- C.save();C.translate(cx,Y-39);C.rotate(-s.t);C.translate((p.cg-28)*.9,0);jet(livery);C.restore()
- if($('overlay').checked)flightOverlay(cx,Y-39,width,compact)
+ const offset=(p.cg-28)*.9
+ const contactX=(s.t>=0?-26:95)+offset
+ const clearance=s.skid?31:1.18*(33.2*Math.cos(s.t)-contactX*Math.sin(s.t))
+ const bodyY=Y-(s.air?39:clearance)
+ C.save();C.translate(cx,bodyY);C.rotate(-s.t);C.translate(offset,0);jet(livery);C.restore()
+ if($('overlay').checked)flightOverlay(cx,bodyY,width,compact)
  if(compact){
    rect(12,12,696,56,'#0c223ad9')
-   label('RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND'),28,49,23)
+   label(s.roll?'ROLL OUT':'RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND'),28,49,23)
    rect(230,39,340,4,'#ffffff55')
    rect(230,39,340*clip(s.x/end,0,1),4,'#55e5d1')
    for(let g of gates)oval(230+340*g.x/end,41,6,6,g.hit?'#5cecd7':'#ffd05c')
@@ -116,12 +134,13 @@ function draw(){
  rect(315,40,525,3,'#ffffff55');rect(315,40,525*clip(s.x/end,0,1),3,'#55e5d1')
  for(let g of gates)oval(315+525*g.x/end,41,5,5,g.hit?'#5cecd7':'#ffd05c')
  oval(315+525*clip(s.x/end,0,1),41,7,7,'white')
- label('RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND NOW')+'     ◉  '+earned,875,47)
+ label((s.roll?'ROLL OUT':'RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND NOW'))+'     ◉  '+earned,875,47)
  }
  let next=gates.find(g=>!g.hit&&g.x>s.x)
  flightInfo(next)
  showControls()
  let hud=[['Airspeed',s.V*1.944,'kt'],['Altitude',s.h,'m'],['Vertical speed',s.V*Math.sin(s.g),'m/s'],['Pitch',s.t/rad,'°'],['AoA',s.alpha/rad,'°'],['Pitch rate',s.q/rad,'°/s']]
+ if(s.roll)hud=[['Ground speed',s.V*1.944,'kt'],['Roll',s.dist,'m'],['Deceleration',s.V?s.decel:0,'m/s²'],['Pitch',s.t/rad,'°'],['Sink at contact',s.sink,'m/s'],['Time on ground',s.time-s.touchTime,'s']]
  $('hud').innerHTML=hud.map(([k,v,u],i)=>'<div><small>'+k+'</small><b>'+v.toFixed(i>1&&i<6?1:0)+' '+u+'</b></div>').join('')
 }
 reset();let last=performance.now(),acc=0
