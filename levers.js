@@ -12,7 +12,7 @@ function releaseControls(){
 levers.forEach((el,isStick)=>{
  const track=el.querySelector('.track')
  function move(e){
-   if(e.pointerId!==el.pointer)return
+   if(e.pointerId!==el.pointer||s.roll)return
    const bounds=track.getBoundingClientRect()
    const y=clip((e.clientY-bounds.top)/bounds.height,0,1)
    if(isStick)manualStick=Math.abs(y-.5)<.025?0:2*y-1

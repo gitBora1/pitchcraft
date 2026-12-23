@@ -56,22 +56,47 @@ body{padding:0 1%}header{padding:5px 0}header button,#controls button,#route{pad
  #route{max-width:100%;width:100%}#hint{grid-column:1/-1}
 }
 @media(max-width:360px){#hud small{font-size:10px}#hud b{font-size:11px}}
+
+#experiment{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:center;margin:14px 0;border-block:1px solid #304961;padding:12px 0}
+#experiment select{width:100%}.charts{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+figure{padding:11px 7px}figcaption{font-size:14px}figure b,#peakQ{font-size:12px;color:#a5f5ed;line-height:1.5}#roots{font-size:11px}
+#legend{white-space:pre-wrap}#tuning{font-size:13px}#stability{font-size:13px}
+@media(max-width:1080px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#experiment{grid-template-columns:1fr 1fr;gap:8px}#experiment select{grid-column:1/-1}.charts{grid-template-columns:1fr}#lab.admin #params{position:static}.charts figure{padding:10px}}
+#systems{margin:8px 0 12px;gap:8px}#systems button,#systems select,#systems label{font-size:13px;padding:8px 12px}
+#systems label{display:flex;gap:6px;align-items:center}#overlay{width:auto;margin:0}#guide{font-size:12px;color:#b1cadc}
+#brake:enabled{background:#ffd275;color:#16243b}#brake.active{background:#60e1d3}#gear:enabled{color:#8bffbf}
+@media(max-width:700px),(max-height:540px){#systems{gap:4px}#systems button,#systems select,#systems label{font-size:11px;padding:7px 5px}#guide{display:none}}
+@media(orientation:landscape) and (max-height:540px){#scene{max-height:calc(100dvh - 166px)}#systems{margin:0 0 4px;justify-content:center}}
+
+@media(min-width:951px) and (max-height:870px){
+ header{padding:8px 0}#deck{padding:6px 13px}.lever{height:114px}
+ #controls{margin:6px 0}#systems{margin:5px 0}
+ #scene{max-height:calc(100dvh - 296px);object-fit:contain;background:#12253b}
+}
+@media(max-width:700px) and (min-height:650px){#lab.admin #params{position:sticky;top:0}#experiment{position:sticky;top:218px;background:#12253b;z-index:1}}
+#roots{white-space:pre-line}
+@media(max-width:700px){#stability,#tuning{flex:1 0 100%}#analysis .row{gap:5px}#experiment{top:0;position:static}}
 </style>
 <header><strong><em>✈</em> PITCHCRAFT</strong><nav><button class=active>Flight</button><button>Hangar</button><button>Admin</button></nav><span id=wallet></span></header>
 <article id=lab hidden>
 <div class="row head"><h2 id=title></h2><div class=row id=shop></div></div>
 <div class=grid id=params></div>
 <div id=analysis hidden>
+<div id=experiment><select id=compare aria-label="Comparison"><option value=both>Closed vs open loop</option><option value=closed>Closed loop only</option><option value=open>Open loop only</option><option value=reference>Closed vs pinned</option></select>
+<label>Stick step <output id=ampValue></output><input id=amplitude type=range min=-100 max=100 value=10 step=1></label>
+<label>Duration <output id=durationValue></output><input id=duration type=range min=1 max=30 value=12 step=1></label></div>
 <div class=row><span id=stability></span><span id=tuning></span><button id=pin title="Keep these curves and poles for comparison">Set reference</button></div>
 <div class=charts>
-<figure><figcaption>Pole map <small>Imaginary (rad/s)</small></figcaption><svg role=img aria-label="Closed-loop pole map" id=poles viewBox="0 0 360 218"></svg><b id=roots></b></figure>
+<figure><figcaption>Pole map <small>Imaginary (rad/s)</small></figcaption><svg role=img aria-label="Pole map for pitch rate, angle of attack and flight path" id=poles viewBox="0 0 360 218"></svg><b id=roots></b></figure>
 <figure><figcaption>Pitch rate · q <small>°/s</small></figcaption><svg role=img aria-label="Pitch rate step response" id=rate viewBox="0 0 360 218"></svg><b id=peakQ></b></figure>
 <figure><figcaption>Angle of attack · Δα <small>° from trim</small></figcaption><svg role=img aria-label="Angle of attack step response" id=alpha viewBox="0 0 360 218"></svg><b id=peakA></b></figure>
-</div>
-<p id=legend>5% pull step from 5° trim · Fixed speed and flight path · Solid lines and × show the current design. Dashed lines and ○ show the reference. Red shading marks unstable poles.</p>
+<figure><figcaption>Flight path · Δγ <small>° from trim</small></figcaption><svg role=img aria-label="Flight path step response" id=path viewBox="0 0 360 218"></svg><b id=peakG></b></figure>
+</div><p id=legend></p>
 <details><summary>Model &amp; equations</summary><pre id=math></pre></details>
 </div>
 <p id=note></p></article>
+<audio id=song loop preload="none" src="skyline.mp3"></audio>
 <div id=cockpit><canvas width=1200 height=480 id=scene></canvas>
 <section id=deck>
 <div class=lever id=throttle tabindex=0 role=slider aria-label="Throttle percent" aria-orientation=vertical aria-valuemin=0 aria-valuemax=100 aria-valuenow=0><span>THR</span><div class=track><i></i></div><b>0%</b></div>
@@ -79,5 +104,11 @@ body{padding:0 1%}header{padding:5px 0}header button,#controls button,#route{pad
 <div class=lever id=stick tabindex=0 role=slider aria-label="Stick, positive pulls nose up" aria-orientation=vertical aria-valuemin=-100 aria-valuemax=100 aria-valuenow=0><span>STICK</span><div class=track><i></i></div><b>Neutral</b></div>
 </section></div>
 <div class=row id=controls><select id=route aria-label=Mission><option>01 · Coastal daylight</option><option>02 · Sunset arcade</option><option>03 · Alpine airfield</option></select><button id=start>Start flight</button><button id=reset>↻ Restart</button><span id=hint></span></div>
-<footer><div id=keys><kbd>W</kbd> <kbd>S</kbd> Throttle &nbsp; <kbd>↓</kbd> Pull &nbsp; <kbd>↑</kbd> Push &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; R to restart</div><span class=touch>Slide THR up to accelerate. Drag STICK down to pull, up to push. Release to center.</span><a href="v1.1.0.html">v1.1.0</a></footer>
-<script src=model.js></script><script src=analysis.js></script><script src=game.js></script><script src=plots.js></script><script src=levers.js></script><script src=draw.js></script></html>
+<div id=systems class=row>
+<button id=gear>G · Gear Down</button><button id=brake>B · Brake</button>
+<label><input type=checkbox id=overlay checked> HUD</label>
+<select aria-label="Simulation speed" id=pace><option value=1>1×</option><option value=1.75 selected>1.75×</option><option value=2.5>2.5×</option></select>
+<button id=music>♫ On</button>
+<span id=guide>θ Pitch · γ Flight path · α AoA &nbsp; / &nbsp; Brake after touchdown for up to 30 extra coins</span>
+</div><footer><div id=keys><kbd>W</kbd> <kbd>S</kbd> Throttle &nbsp; <kbd>↓</kbd> Pull &nbsp; <kbd>↑</kbd> Push &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; R to restart</div><span class=touch>Slide THR up to accelerate. Drag STICK down to pull, up to push. Release to center.</span><a href="v1.2.0.html">v1.2.0</a></footer>
+<script src=model.js></script><script src=analysis.js></script><script src=game.js></script><script src=plots.js></script><script src=levers.js></script><script src=hud.js></script><script src=draw.js></script></html>

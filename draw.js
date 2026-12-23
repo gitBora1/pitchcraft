@@ -7,7 +7,8 @@ function jet(color){
  const w=Math.sqrt(p.wing/420),e=p.tail/30
  C.save();C.scale(1.18,1.18)
  // Orthographic starboard view. Opposite wing, engine and wheels are occluded.
- if(s.h<35){
+ if(s.gear>0){
+   C.save();C.translate(0,10);C.scale(1,s.gear);C.translate(0,-10)
    for(let x of [-18,95]){
      rect(x-1.6,8,3.2,21,'#33485d');rect(x-1,18,1.5,8,'#d2e2ea')
      rect(x-6,26,12,2,'#405064')
@@ -15,6 +16,7 @@ function jet(color){
    for(let x of [-26,-18,-10,95]){
      oval(x,29,4.2,4.2,'#122238');oval(x,29,2.2,2.2,'#879aaa');oval(x,29,.9,.9,'#324862')
    }
+   C.restore()
  }
  shape(color,'M-114 -6L-132 -56Q-133 -59 -129 -59H-116Q-113 -59 -111 -56L-82 -20Q-77 -14 -63 -12Z')
  shape('#ffffff','M-122 -49L-100 -31L-115 -36L-116 -26Z')
@@ -82,10 +84,25 @@ function draw(){
  for(let i=0;i<w;i+=100){rect(x+i,ground+25,57,5,'white');oval(x+i,ground-3,4,4,'#ffe56e')}
  for(let i=0;i<8;i++)rect(x+12+i*13,ground+8,7,43,'white')
  }
+ if(s.air&&Math.abs(s.wind)>.5*rad){
+   C.save();C.globalAlpha=Math.min(.62,Math.abs(s.wind)*15);C.strokeStyle='#f8ffff';C.lineWidth=2
+   for(let i=0;i<14;i++){
+     const x=width+80-((s.x*1.55+i*131)%(width+180)),y=92+(i*73)%345
+     C.beginPath();C.moveTo(x,y);C.lineTo(x-25-i*2,y-s.wind*115);C.stroke()
+   }
+   C.restore()
+ }
+ if(s.roll){
+   const remain=end+2200-s.x
+   rect(cx-103,117,206,56,'#081c31ed')
+   label('RWY LEFT   '+Math.round(remain)+' m',cx-91,140,16)
+   rect(cx-90,151,180,7,'#425973');rect(cx-90,151,180*clip(remain/2200,0,1),7,remain<450?'#ff9471':'#60e1d3')
+ }
  for(let g of gates){if(g.hit)continue;let x=X(g.x),y=ground-39-g.h*scale;if(x<0||x>1260)continue
  C.beginPath();C.arc(x,y,(40-mission*5)*scale,0,7);C.lineWidth=7;C.strokeStyle='#ffbe28';C.stroke();C.lineWidth=2;C.strokeStyle='#fff2aa';C.stroke();label('+5',x-12,y+6,17,'#704522')}
  if(s.h<100)oval(cx-5,ground+8,145,8,'#10203944')
- C.save();C.translate(cx,Y-39);C.rotate(-s.t);jet(livery);C.restore()
+ C.save();C.translate(cx,Y-39);C.rotate(-s.t);C.translate((p.cg-28)*.9,0);jet(livery);C.restore()
+ if($('overlay').checked)flightOverlay(cx,Y-39,width,compact)
  if(compact){
    rect(12,12,696,56,'#0c223ad9')
    label('RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND'),28,49,23)
@@ -102,12 +119,11 @@ function draw(){
  label('RWY  '+(s.x<end?((end-s.x)/1000).toFixed(2)+' km':'LAND NOW')+'     ◉  '+earned,875,47)
  }
  let next=gates.find(g=>!g.hit&&g.x>s.x)
- if(mode!=='over')$('hint').textContent=mode==='pause'?'Paused':!s.air?'Full throttle · Pull gently at '+Math.ceil(aero(p,90).vs*2.05)+' kt':(s.t-s.g>.262?'STALL · Push nose down':next?'Next ring · '+next.h+' m altitude in '+Math.round(next.x-s.x)+' m':'Land on runway · Sink ≤ 5 m/s · Pitch −2° to 13° · Under 224 kt')
+ flightInfo(next)
  showControls()
- let hud=[['Airspeed',s.V*1.944,'kt'],['Altitude',s.h,'m'],['Vertical speed',s.V*Math.sin(s.g),'m/s'],['Pitch',s.t/rad,'°'],['AoA',(s.t-s.g)/rad,'°'],['Pitch rate',s.q/rad,'°/s']]
+ let hud=[['Airspeed',s.V*1.944,'kt'],['Altitude',s.h,'m'],['Vertical speed',s.V*Math.sin(s.g),'m/s'],['Pitch',s.t/rad,'°'],['AoA',s.alpha/rad,'°'],['Pitch rate',s.q/rad,'°/s']]
  $('hud').innerHTML=hud.map(([k,v,u],i)=>'<div><small>'+k+'</small><b>'+v.toFixed(i>1&&i<6?1:0)+' '+u+'</b></div>').join('')
 }
 reset();let last=performance.now(),acc=0
-function loop(now){acc+=Math.min(.1,(now-last)/1000);last=now;while(acc>=1/120){if(mode==='run')tick(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
+function loop(now){acc+=Math.min(.1,(now-last)/1000)*Number($('pace').value);last=now;while(acc>=1/120){if(mode==='run')tick(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop)
-

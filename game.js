@@ -8,23 +8,26 @@ function inspect(){
  let d=aero(p,ref)
  if(tab===2)plots(d)
  $('note').textContent='Loaded mass '+(d.m/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. More wing reduces stall speed but adds weight and parasite drag. A larger elevator adds authority, inertia and drag. Aft CG reduces restoring moment. More payload earns a landing bonus. Feedback uses available elevator travel.'
- $('math').textContent=tab!==2?'':`Short-period estimate • fixed speed and flight path • angles in radians
-α = θ − γ     q = θ̇     Δα = α − 5°     Q = ½ρV²     ρ = 1.225 kg/m³
-δ = clamp(0.29 stick − Kq q − Kα Δα, ±0.40)     positive nose-up
-θ̈ = QS c/Iyy [Cmα Δα + Cmq qc/(2V) + Cmδ δ]
+ $('math').textContent=tab!==2?'':`Local transfer functions · fixed speed, small disturbances, no saturation or gusts
+Q = ½ρV² = ${fmt(d.Q)} Pa    ρ = 1.225 kg/m³    CLα = 5.5/rad
+m = ${Math.round(d.m)} kg    S = ${d.S} m²    c = ${fmt(d.c)} m    Iyy = 14m + 200000 E = ${Math.round(d.I)} kg m²
+E = elevator area / 30 m² = ${fmt(d.E)}    stk = 0.32 E × fractional stick travel
+T₂ = m/(Q S CLα) = ${d.T.toFixed(6)}   (game convention treats this number as seconds)
+With Q as dynamic pressure this expression has units s²/m. A physical time constant would include V.
 Cmα = 5.5(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
-Cmq = −24(420/S)(8/c)² = ${fmt(d.mq)}     Cmδ = 1.65(E/30)(420/S)(8/c) = ${fmt(d.md)}
-c = ${fmt(d.c)} m     Iyy = ${Math.round(d.I)} kg m²     Q = ${Math.round(d.Q)} Pa
-Pole equation λ² − bλ − a = 0     Δα̇ = q at fixed γ
-Step responses Q(s)/U(s) = Gs/(s² − bs − a), Δα(s)/U(s) = G/(s² − bs − a)
-Unsaturated Δθ̈ = a Δθ + b Δθ̇ + G stick
-a = QS c/Iyy (Cmα − Cmδ Kα) = ${fmt(d.a)} s⁻²
-b = QS c/Iyy (Cmq c/(2V) − Cmδ Kq) = ${fmt(d.b)} s⁻¹     G = ${fmt(d.F*d.md*.29)}
-${d.a<0?'ωn = √(−a) = '+fmt(d.w)+' rad/s     ζ = −b/(2ωn) = '+fmt(d.z):'No restoring stiffness • unstable or neutral'}
-L = QS CL     CL ≈ .45 + 5.5α before stall     CD = .024 + .002 E/30 + .048 CL² + .09δ²
-mVγ̇ = L + T sin α − mg cos γ     mV̇ = T cos α − D − mg sin γ
-Illustrative transport model with design-specific trim. Admin changes are a free sandbox.`
+Cmq = −9.5(420/S)(8/c)² = ${fmt(d.mq)}    F = Q S c / Iyy = ${fmt(d.F)}
+K = ωsp² = −F Cmα = ${fmt(d.K)}    B = 2ζωsp = −F Cmq c/(2V) = ${fmt(d.B)}
+Open loop     D₀(s) = s² + B s + K = s² + ${fmt(d.B)}s + (${fmt(d.K)})
+Feedback     u = stk − Kq q − Kα Δα     Kq = ${p.kq}, Kα = ${p.ka}
+Closed loop   D(s) = D₀(s) + K [Kq(T₂s + 1) + Kα T₂] = s² + ${fmt(d.damping)}s + (${fmt(d.stiffness)})
+Use the selected denominator D₀ or D below. Negative K denotes loss of restoring stiffness.
+q/stk = K(T₂s + 1)/D
+Δα/stk = (q/stk)/(s + 1/T₂) = K T₂/D
+Δθ = q/s    Δγ = Δθ − Δα    Δγ/stk = K/(s D)
+The integrator in γ represents a changing flight path under a sustained step.
+Flight schedules coefficients with speed and adds trim changes, gear drag, gusts and stall loss.`
 }
+
 let sandbox
 function panel(i){
  if(mode==='run')pause()
@@ -33,7 +36,7 @@ function panel(i){
  document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'active':'')
  $('lab').hidden=!i;$('title').textContent=i===2?'Dynamics lab · sandbox':'Airframe & avionics'
  $('params').replaceChildren();$('shop').replaceChildren()
- for(let [k,name,min,max,inc] of [['mass','Base mass · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq · s',0,i===2?4:save.kq,.05],['ka','Angle of attack Kα',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
+ for(let [k,name,min,max,inc] of [['mass','Base mass · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq',0,i===2?4:save.kq,.05],['ka','Angle of attack Kα · 1/s',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
  if(k==='ref'&&i!==2)continue
  let l=document.createElement('label');l.innerHTML=name+'<output></output><input type=range min='+min+' max='+max+' step='+inc+' value='+(p[k]??ref)+'>'
  let el=l.lastChild;l.querySelector('output').value=el.value
@@ -45,32 +48,90 @@ function panel(i){
  inspect()
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>panel(i))
+const song=$('song')
+let soundOn=save.music!==false
+song.volume=.22
+function music(){
+ $('music').textContent=soundOn?'♫ On':'♫ Off'
+ if(mode==='run'&&soundOn)song.play().catch(()=>{$('music').textContent='♫ Play'})
+ else song.pause()
+}
+$('music').onclick=()=>{
+ soundOn=mode==='run'&&song.paused?true:!soundOn
+ save.music=soundOn;bank();music()
+}
 function reset(){
  releaseControls()
  mission=$('route').selectedIndex;end=8500+mission*1400
  gates=[[65,135,145,90,40],[85,210,120,190,75,35],[80,245,155,310,185,95,40]][mission].map((h,i)=>({x:2600+i*1250,h}))
- s=initial();stick=earned=0;mode='ready';$('start').textContent='Start flight';bank()
+ s=initial();s.level=mission;stick=earned=0;mode='ready';$('start').textContent='Start flight';bank();music()
 }
-function pause(){releaseControls();mode='pause';$('start').textContent='Resume'}
-function toggle(){if(tab)panel(0);if(mode==='run')return pause();if(mode==='over')reset();mode='run';$('start').textContent='Pause'}
-$('route').onchange=reset;$('start').onclick=toggle;$('reset').onclick=reset
-onkeydown=e=>{if(e.target.matches('input,select'))return
+function pause(){releaseControls();mode='pause';$('start').textContent='Resume';music()}
+function toggle(){if(tab)panel(0);if(mode==='run')return pause();if(mode==='over')reset();mode='run';$('start').textContent='Pause';music()}
+function gear(){if(!tab&&mode==='run')gearSwitch(s)}
+function brake(){if(!tab&&mode==='run'&&s.roll)s.brake=!s.brake}
+$('gear').onclick=gear;$('brake').onclick=brake
+$('route').onchange=()=>{reset();$('route').blur()};$('pace').onchange=()=>$('pace').blur();$('start').onclick=toggle;$('reset').onclick=reset
+onkeydown=e=>{
  let k=e.key.length===1?e.key.toLowerCase():e.key
- if(['ArrowUp','ArrowDown',' ','w','s','r'].includes(k)){e.preventDefault();keys[k]=true;if(!e.repeat){if(k===' ')toggle();if(k==='r')reset()}}}
+ if(e.target.matches('input,select')&&tab)return
+ if(e.target.matches('select')&&['ArrowUp','ArrowDown',' '].includes(k))return
+ if(['ArrowUp','ArrowDown',' ','w','s','r','g','b','m'].includes(k)){
+  e.preventDefault();keys[k]=true
+  if(!e.repeat){
+   if(k===' ')toggle()
+   if(k==='r')reset()
+   if(k==='g')gear()
+   if(k==='b')brake()
+   if(k==='m')$('music').click()
+  }
+ }
+}
 onkeyup=e=>keys[e.key.length===1?e.key.toLowerCase():e.key]=false
 onblur=()=>{releaseControls();if(mode==='run')pause()}
 function finish(msg,ok=false){
- mode='over';$('start').textContent='Fly again'
- if(ok){let bonus=10+Math.floor((p.mass-160)/5);save.coins+=bonus;save.best[mission]=Math.max(save.best[mission],earned+bonus);msg+=' +'+bonus+' landing bonus · Best '+save.best[mission];bank()}
+ mode='over';$('start').textContent='Fly again';music()
+ if(ok){
+   const short=landingBonus(s.dist),bonus=10+Math.floor((p.mass-160)/5)+short
+   save.coins+=bonus;save.best[mission]=Math.max(save.best[mission],earned+bonus)
+   msg+=' · '+Math.round(s.dist)+' m roll · +'+bonus+' coins ('+short+' short-roll) · Best '+save.best[mission];bank()
+ }
  $('hint').textContent=msg
 }
 function tick(dt){
- s.u=clip(s.u+dt*.42*((keys.w?1:0)-(keys.s?1:0)),0,1)
- stick+=dt*4*((manualStick??((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0)))-stick)
+ if(!s.roll)s.u=clip(s.u+dt*.42*((keys.w?1:0)-(keys.s?1:0)),0,1)
+ stick+=dt*6*((manualStick??((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0)))-stick)
  step(s,p,stick,dt)
- for(let g of gates)if(!g.hit&&Math.hypot(g.x-s.x,g.h-s.h)<40-mission*5){g.hit=true;earned+=5;save.coins+=5;bank()}
+ if(s.roll){
+   if(s.x>end+2200)return finish('Runway overrun · Touch down earlier and brake with B')
+   if(s.V<.1){s.V=0;finish('Stopped safely',true)}
+   return
+ }
+ for(let g of gates)if(!g.hit&&Math.hypot(g.x-s.x,g.h-s.h)<40-mission*5){
+   g.hit=true;earned+=5;save.coins+=5;bank();s.flash=s.time+.7
+ }
  if(!s.air&&s.x>2350)return finish('Runway overrun · Pull earlier or reduce mass.')
- if(s.air&&s.h<=0){s.h=0;let ok=s.x>=end&&s.x<=end+2200&&s.V*Math.sin(s.g)>-5&&s.t>=-2*rad&&s.t<13*rad&&s.V<115
- finish(ok?'Landed!':s.x<end?'Short of the runway':'Hard landing · Aim for −5 to 0 m/s, −2° to 13°, under 224 kt',ok)}
- else if(s.x>end+2200||Math.abs(s.t)>1.4||s.V>195)finish('Flight envelope or runway exceeded')
+ if(s.air&&s.h<=0){
+   s.h=0;const fail=contact(s,end)
+   if(fail)finish(fail)
+   else releaseControls()
+ }else if(s.x>end+2200||Math.abs(s.t)>1.4||Math.abs(s.g)>1.42||s.V>195)finish('Flight envelope or runway exceeded')
+}
+function flightInfo(next){
+ const gearText=s.gear===1&&s.down?'Down':s.gear===0&&!s.down?'Up':s.down?'Extending':'Retracting'
+ $('gear').textContent='G · Gear '+gearText
+ $('gear').disabled=mode!=='run'||!s.air||!!tab
+ $('brake').disabled=mode!=='run'||!s.roll||!!tab
+ $('brake').textContent=s.brake?'B · Braking':'B · Brake'
+ $('brake').classList.toggle('active',s.brake)
+ if(mode==='over')return
+ let tip
+ if(mode==='pause')tip='Paused'
+ else if(s.roll)tip=(s.brake?'Braking':'Press B to brake')+' · Roll '+Math.round(s.dist)+' m · '+Math.round(end+2200-s.x)+' m left'
+ else if(!s.air)tip='Full throttle · Pull at '+Math.ceil(aero(p,90).vs*2.22)+' kt'
+ else if(s.alpha>.262||s.V<aero(p,s.V).vs)tip='STALL · Push down and add thrust'
+ else if(end-s.x<2200&&!s.down)tip='Extend landing gear · G'
+ else if(next)tip='Ring '+next.h+' m high in '+Math.round(next.x-s.x)+' m · '+(s.down&&s.x<3300?'G to retract gear':'Aim for 170–190 kt')
+ else tip='Land · Sink ≤ 5.5 m/s · Pitch −3° to 14° · Under 224 kt'
+ $('hint').textContent=tip
 }

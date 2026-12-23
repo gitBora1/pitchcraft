@@ -1,5 +1,5 @@
 let reference
-const mint='#60e1d3',amber='#ffca69',steel='#91a8c2'
+const mint='#60e1d3',amber='#ffca69',steel='#ffc062'
 function tickSize(value){
  const unit=10**Math.floor(Math.log10(value))
  return [1,2,2.5,5,10].find(m=>m*unit>=value)*unit || 10*unit
@@ -10,9 +10,9 @@ function number(x){
 }
 function chart(id,series,axis,color){
  const pole=axis===-1
- const data=series.map(item=>pole?item.poles:item.samples.map((v,i)=>[i/50,v[axis]]))
+ const data=series.map(item=>pole?item.poles:item.samples.map((v,i)=>[i*item.duration/600,v[axis]]))
  const points=data.flat(),xs=points.map(v=>v[0]),ys=points.map(v=>v[1])
- let xmin=0,xmax=12,dx=2,lo=Math.min(0,...ys),hi=Math.max(.01,...ys)
+ let xmin=0,xmax=series[0].duration,dx=xmax/5,lo=Math.min(0,...ys),hi=Math.max(.0001,...ys)
  let dy=tickSize((hi-lo)*1.05/4),ymin=Math.floor(lo/dy)*dy,ymax=Math.ceil(hi/dy)*dy
  if(pole){
    let left=Math.min(-1,...xs),right=Math.max(.1,...xs)
@@ -45,23 +45,37 @@ function chart(id,series,axis,color){
      svg+=`<polyline points="${path}" fill="none" stroke="${j?steel:color}" stroke-width="${j?2:2.6}" ${j?'stroke-dasharray="5 4"':''}/>`
    }
  }
+ if(pole)svg+='<rect x="'+(X(0)-5)+'" y="'+(Y(0)-5)+'" width="10" height="10" fill="none" stroke="#dfb6ff" stroke-width="2"/>'
  $(id).innerHTML=svg
 }
-function plots(d){
- const live=shortPeriod(d)
- if(!reference)reference=live
- const series=[live,reference]
- chart('poles',series,-1,mint)
- chart('rate',series,1,amber)
- chart('alpha',series,0,mint)
- const [[r,i],[r2]]=live.poles
- $('roots').textContent=i?fmt(r)+' ± '+fmt(i)+'i':fmt(r)+' , '+fmt(r2)
- const status=$('stability')
- status.textContent=r>0?'Unstable':r===0?'Neutral':i?'Underdamped':r===r2?'Critically damped':'Overdamped'
- status.style.color=r>=0?'#ff9797':mint
- const maximum=j=>Math.max(...live.samples.map(s=>s[j]))
- $('peakQ').textContent='Max '+number(maximum(1))+' °/s'
- $('peakA').textContent='Max +'+number(maximum(0))+'°'
- $('tuning').textContent=d.a<0?'ωn '+fmt(d.w)+' rad/s   ·   ζ '+fmt(d.z):'No restoring stiffness'
+function rootsText(item){
+ const [[r,i],[r2]]=item.poles
+ return i?fmt(r)+' ± '+fmt(i)+'i':fmt(r)+', '+fmt(r2)
 }
-$('pin').onclick=()=>{reference=shortPeriod(aero(p,ref));inspect();$('pin').textContent='Reference set'}
+function plots(d){
+ const pct=+$('amplitude').value,time=+$('duration').value,mode=$('compare').value
+ $('ampValue').textContent=pct+'%';$('durationValue').textContent=time+' s'
+ const response=(model,closed)=>shortPeriod(model,pct*.0032*model.E,time,closed)
+ const live=response(d,mode!=='open')
+ if(!reference)reference=d
+ const series=[live]
+ if(mode==='both')series.push(response(d,false))
+ if(mode==='reference')series.push(response(reference,true))
+ for(const [id,axis] of [['poles',-1],['rate',1],['alpha',0],['path',2]])chart(id,series,axis,mint)
+ const tags=series.map((v,j)=>mode==='reference'&&j?'Pinned':v.closed?'Closed':'Open')
+ $('roots').textContent=series.map((v,j)=>tags[j]+' '+rootsText(v)).join('\n')
+ const status=$('stability')
+ status.textContent=series.map((item,j)=>{
+   const [[r,i],[r2]]=item.poles
+   return tags[j]+' · '+(r>0?'unstable':r===0?'neutral':i?'underdamped':r===r2?'critically damped':'overdamped')
+ }).join('   /   ')
+ status.style.color=series.some(v=>v.poles[0][0]>=0)?'#ff9797':mint
+ const extreme=(item,i)=>item.samples.reduce((a,b)=>Math.abs(b[i])>Math.abs(a)?b[i]:a,0)
+ for(const [id,axis] of [['peakQ',1],['peakA',0],['peakG',2]]){
+   $(id).textContent='Peak  '+series.map(item=>number(extreme(item,axis))+(axis===1?' °/s':'°')).join('  /  ')
+ }
+ $('tuning').textContent='T₂ '+(d.T*1000).toFixed(2)+' ms  ·  '+(live.A>0?'ω '+fmt(Math.sqrt(live.A))+' rad/s  ·  ζ '+fmt(live.B/(2*Math.sqrt(live.A))):'No restoring stiffness')
+ $('legend').textContent='Solid × '+tags[0]+(series.length>1?'    /    Dashed ○ '+tags[1]:'')+'    ·    q and Δα share the short-period poles. Δγ also has the square pole at zero. Red shading marks the unstable half-plane.'
+}
+$('pin').onclick=()=>{reference=aero(p,ref);$('compare').value='reference';inspect();$('pin').textContent='Reference set'}
+for(const id of ['amplitude','duration','compare'])$(id).oninput=()=>inspect()
