@@ -4,7 +4,7 @@ function shortPeriod(d,input=.05,duration=12,closed=true){
  const {K,T}=d, A=closed?d.stiffness:K, B=closed?d.damping:d.B
  const h=-B/2,disc=h*h-A,k=Math.sqrt(Math.abs(disc))
  const poles=disc<0?[[h,k],[h,-k]]:[[h+k,0],[h-k,0]]
- const f=input*K*180/Math.PI
+ const f=input*A*180/Math.PI
  function at(t){
    if(t===0||f===0)return [0,0,0]
    let r,v,g

@@ -125,5 +125,5 @@ function draw(){
  $('hud').innerHTML=hud.map(([k,v,u],i)=>'<div><small>'+k+'</small><b>'+v.toFixed(i>1&&i<6?1:0)+' '+u+'</b></div>').join('')
 }
 reset();let last=performance.now(),acc=0
-function loop(now){acc+=Math.min(.1,(now-last)/1000)*Number($('pace').value);last=now;while(acc>=1/120){if(mode==='run')tick(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
+function loop(now){engineFrame(now);acc+=Math.min(.1,(now-last)/1000)*Number($('pace').value);last=now;while(acc>=1/120){if(mode==='run')tick(1/120);acc-=1/120}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop)

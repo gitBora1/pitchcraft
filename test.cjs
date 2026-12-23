@@ -6,7 +6,22 @@ assert(change({mass:215}).T>d.T)
 assert(change({wing:500}).T<d.T)
 assert(change({cg:36}).K<d.K)
 assert(change({tail:45}).E>d.E)
-assert.equal(d.T,d.m/(d.Q*d.S*d.A))
+assert.equal(d.T,d.m*95/(d.Q*d.S*d.A))
+assert.equal(d.stiffness,d.K+p.ka)
+assert.equal(d.damping,d.B+p.kq)
+assert.equal(change({ka:2}).damping,d.damping)
+assert.equal(change({kq:4}).stiffness,d.stiffness)
+for(const mass of [160,215,235]){
+ const m=change({mass})
+ for(const key of ['refMass','I','K','B','vs','stiffness','damping'])assert.equal(m[key],d[key])
+ for(const closed of [false,true]){
+   const a=shortPeriod(d,.05,12,closed),b=shortPeriod(m,.05,12,closed)
+   assert.deepEqual(a.poles,b.poles)
+   assert.notEqual(-1/m.T,-1/d.T)
+   assert.equal(a.at(3)[2],b.at(3)[2])
+   assert.notEqual(a.at(.3)[1],b.at(.3)[1])
+ }
+}
 const near=(x,y)=>assert(Math.abs(x-y)<1e-6*Math.max(1,Math.abs(y)),x+' differs from '+y)
 // Compare the analytic solutions to independent RK4 integration with direct feedback.
 for(const plant of [d,change({cg:46,wing:540}),change({kq:3}),{...d,K:1,B:2,stiffness:1,damping:2}]){
@@ -17,7 +32,7 @@ for(const plant of [d,change({cg:46,wing:540}),change({kq:3}),{...d,K:1,B:2,stif
  const h=.002
  function f([r,v,g]){
    const feedback=closed?(plant.stiffness-K)*r+(plant.damping-B)*v:0
-   return [v,K*(u-r)-B*v-feedback,r]
+   return [v,A*u-K*r-B*v-feedback,r]
  }
  const add=(x,k,a)=>x.map((v,j)=>v+k[j]*a)
  let state=[0,0,0]
@@ -45,6 +60,7 @@ for(const level of [0,1,2]){
    if(s.air&&s.h>20&&!raised){raised=gearSwitch(s)}
    if(s.air&&s.x>end-1900&&!extended){extended=gearSwitch(s)}
    step(s,p,s.air?Math.max(-1,Math.min(1,cmd)):s.V<70?0:1,1/120)
+   near(s.t-s.alpha,s.g)
    wind=Math.max(wind,Math.abs(s.wind))
    if(s.air&&s.h<=0)break
  }

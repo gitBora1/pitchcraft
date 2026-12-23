@@ -15,7 +15,7 @@ function chart(id,series,axis,color){
  let xmin=0,xmax=series[0].duration,dx=xmax/5,lo=Math.min(0,...ys),hi=Math.max(.0001,...ys)
  let dy=tickSize((hi-lo)*1.05/4),ymin=Math.floor(lo/dy)*dy,ymax=Math.ceil(hi/dy)*dy
  if(pole){
-   let left=Math.min(-1,...xs),right=Math.max(.1,...xs)
+   let left=Math.min(-1,...xs,...series.map(v=>v.zero)),right=Math.max(.1,...xs)
    dx=tickSize((right-left)/5)
    xmin=Math.floor(left*1.08/dx)*dx;xmax=Math.ceil(right*1.08/dx)*dx
    dy=tickSize(Math.max(1,hi*1.1)/2)
@@ -45,6 +45,10 @@ function chart(id,series,axis,color){
      svg+=`<polyline points="${path}" fill="none" stroke="${j?steel:color}" stroke-width="${j?2:2.6}" ${j?'stroke-dasharray="5 4"':''}/>`
    }
  }
+ if(pole)for(const [j,v] of series.entries()){
+   if(j&&v.zero===series[0].zero)continue
+   svg+='<path d="M0 -6L6 0L0 6L-6 0Z" fill="#0b1b30" stroke="'+(j?steel:'#ff94c2')+'" stroke-width="2" transform="translate('+X(v.zero)+' '+Y(0)+')"/>'
+ }
  if(pole)svg+='<rect x="'+(X(0)-5)+'" y="'+(Y(0)-5)+'" width="10" height="10" fill="none" stroke="#dfb6ff" stroke-width="2"/>'
  $(id).innerHTML=svg
 }
@@ -55,7 +59,7 @@ function rootsText(item){
 function plots(d){
  const pct=+$('amplitude').value,time=+$('duration').value,mode=$('compare').value
  $('ampValue').textContent=pct+'%';$('durationValue').textContent=time+' s'
- const response=(model,closed)=>shortPeriod(model,pct*.0032*model.E,time,closed)
+ const response=(model,closed)=>({...shortPeriod(model,pct*.0032*model.E,time,closed),zero:-1/model.T})
  const live=response(d,mode!=='open')
  if(!reference)reference=d
  const series=[live]
@@ -74,8 +78,8 @@ function plots(d){
  for(const [id,axis] of [['peakQ',1],['peakA',0],['peakG',2]]){
    $(id).textContent='Peak  '+series.map(item=>number(extreme(item,axis))+(axis===1?' °/s':'°')).join('  /  ')
  }
- $('tuning').textContent='T₂ '+(d.T*1000).toFixed(2)+' ms  ·  '+(live.A>0?'ω '+fmt(Math.sqrt(live.A))+' rad/s  ·  ζ '+fmt(live.B/(2*Math.sqrt(live.A))):'No restoring stiffness')
- $('legend').textContent='Solid × '+tags[0]+(series.length>1?'    /    Dashed ○ '+tags[1]:'')+'    ·    q and Δα share the short-period poles. Δγ also has the square pole at zero. Red shading marks the unstable half-plane.'
+ $('tuning').textContent='T₂ '+d.T.toFixed(3)+' s  ·  q zero '+fmt(-1/d.T)+' s⁻¹  ·  '+(live.A>0?'ωsp '+fmt(Math.sqrt(live.A))+' rad/s  ·  ζ '+fmt(live.B/(2*Math.sqrt(live.A))):'No restoring stiffness')
+ $('legend').textContent='Solid × '+tags[0]+(series.length>1?'    /    Dashed ○ '+tags[1]:'')+'    ·    ◇ Pitch-rate zero. q and Δα share the short-period poles. Δγ also has the square pole at zero. Red shading marks the unstable half-plane.'
 }
 $('pin').onclick=()=>{reference=aero(p,ref);$('compare').value='reference';inspect();$('pin').textContent='Reference set'}
 for(const id of ['amplitude','duration','compare'])$(id).oninput=()=>inspect()

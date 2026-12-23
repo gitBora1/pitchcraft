@@ -1,4 +1,10 @@
-// Earth-fixed side view. Gusts rotate the air-relative velocity away from γ.
+// One angular scale for the horizon, pitch datum and flight-path marker.
+// Expand the field of view on large excursions to keep both symbols visible.
+function ladder(theta,gamma){
+ const scale=Math.min(3.6,43/Math.max(1,Math.abs(theta/rad),Math.abs(gamma/rad)))
+ const y=angle=>63-scale*angle/rad
+ return {scale,y,pitchY:y(theta),pathY:y(gamma)}
+}
 function flightOverlay(cx,cy,width,compact){
  const pitch='#ffcf61',path='#63ffcd',aoa='#ff9bca'
  const at=(angle,length)=>[length*Math.cos(angle),-length*Math.sin(angle)]
@@ -19,24 +25,21 @@ function flightOverlay(cx,cy,width,compact){
  C.setLineDash([5,5]);stroke([[0,0],[arm+62,0]],'#132a46aa',1.5);C.setLineDash([])
  arrow(s.g,arm+45,path)
  arrow(s.t,arm,pitch)
- // α is an angle between the air-relative velocity and body axis.
- const windAxis=s.g-s.wind
- if(Math.abs(s.wind)>.0005){
-   C.setLineDash([4,3]);stroke([[0,0],at(windAxis,arm-10)],aoa);C.setLineDash([])
- }
- const radius=arm-15
- const arc=Array.from({length:31},(_,i)=>at(windAxis+s.alpha*i/30,radius))
+ // The signed arc runs from the flight path to the body axis.
+ const radius=arm-26
+ const arc=Array.from({length:31},(_,i)=>at(s.g+s.alpha*i/30,radius))
  stroke(arc,'#241d39',5);stroke(arc,aoa,3)
  const [ax,ay]=at(s.t,radius)
  C.save();C.translate(ax,ay);C.rotate(-s.t+(s.alpha<0?Math.PI:0));shape(aoa,'M0 -4L-5 5H5Z');C.restore()
  oval(0,0,7,7,'#0b213a');oval(0,0,3.5,3.5,'white')
  const [tx,ty]=at(s.t,arm),[gx,gy]=at(s.g,arm+45)
- const [lx,ly]=at((windAxis+s.t)/2,radius)
+ const [lx,ly]=at((s.g+s.t)/2,radius)
  rect(tx+6,ty-25,21,20,'#0b213add');label('θ',tx+11,ty-10,15,pitch)
  rect(gx+7,gy+3,21,20,'#0b213add');label('γ',gx+12,gy+17,15,path)
- rect(lx-12,ly-29,24,21,'#0b213add');label('α',lx-6,ly-13,15,aoa)
+ const labelY=ly-10+(Math.abs(s.alpha)<.15?-25:0)
+ const axLabel=lx-32;rect(axLabel-10,labelY,20,21,'#0b213add');label('α',axLabel-5,labelY+16,15,aoa)
  C.restore()
- // Collimated-style pitch ladder and velocity vector, fixed aircraft datum.
+ // The W indicates θ and the aircraft symbol indicates γ above the horizon.
  C.save()
  C.translate(width-(compact?297:355),compact?76:81)
  if(compact)C.scale(.88,.88)
@@ -49,20 +52,23 @@ function flightOverlay(cx,cy,width,compact){
  txt('IAS',18,25);txt(Math.round(s.V*1.944)+' KT',13,48,paper)
  txt('θ '+deg(s.t),235,26,pitch);txt('γ '+deg(s.g),235,52,path);txt('α '+deg(s.alpha),235,78,aoa)
  txt('ALT',18,85);txt(Math.round(s.h)+' M',13,108,paper)
- C.save();C.beginPath();C.rect(86,7,143,112);C.clip()
- const mid=156
- for(let a=-90;a<=90;a+=5){
-   const y=64+(s.t/rad-a)*4
+ C.save();C.beginPath();C.rect(86,7,148,112);C.clip()
+ const mid=156,angles=ladder(s.t,s.g),py=angles.pitchY,fy=angles.pathY
+ const spacing=angles.scale<1.25?20:angles.scale<2.6?10:5
+ for(let a=-100;a<=100;a+=spacing){
+   const y=angles.y(a*rad)
    if(y<9||y>116)continue
    C.setLineDash(a<0?[4,4]:[])
    const size=a===0?53:35
    for(let sign of [-1,1])stroke([[mid+sign*14,y],[mid+sign*size,y],[mid+sign*size,y+(a<0?-4:4)]],green,a===0?2.2:1.3)
-   C.setLineDash([]);C.font='12px monospace';txt(String(a),mid+size+4,y+4)
+   C.setLineDash([]);C.font='12px monospace';txt(String(a),mid+55,y+4)
  }
- stroke([[109,64],[134,64],[143,72],[156,64],[169,72],[178,64],[203,64]],pitch,2.5)
- const fy=clip(64+(s.t-s.g)/rad*4,16,106)
+ // Keep both silhouettes readable even at zero angle of attack.
+ const w=[[107,py],[130,py],[142,py+8],[156,py],[170,py+8],[182,py],[205,py]]
+ stroke(w,'#112638',5);stroke(w,pitch,2.6)
+ C.fillStyle='#0a2533';C.beginPath();C.arc(mid,fy,7,0,Math.PI*2);C.fill()
  C.beginPath();C.arc(mid,fy,7,0,Math.PI*2);C.strokeStyle=path;C.lineWidth=2.5;C.stroke()
- for(let sign of [-1,1])stroke([[mid+sign*7,fy],[mid+sign*20,fy]],path)
+ for(let sign of [-1,1])stroke([[mid+sign*7,fy],[mid+sign*18,fy]],path)
  stroke([[mid,fy-7],[mid,fy-15]],path)
  C.restore()
  stroke([[12,121],[318,121]],'#87d9c666',1)

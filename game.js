@@ -7,23 +7,23 @@ const fmt=x=>x.toFixed(3)
 function inspect(){
  let d=aero(p,ref)
  if(tab===2)plots(d)
- $('note').textContent='Loaded mass '+(d.m/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. More wing reduces stall speed but adds weight and parasite drag. A larger elevator adds authority, inertia and drag. Aft CG reduces restoring moment. More payload earns a landing bonus. Feedback uses available elevator travel.'
+ $('note').textContent='Reference mass '+(d.refMass/1000).toFixed(1)+' t · Stall ≈ '+Math.round(d.vs*1.944)+' kt. The mass slider sets T₂ only. At fixed speed, more mass moves the pitch-rate zero toward the origin. Aft CG reduces restoring stiffness. A larger elevator increases control authority and drag.'
  $('math').textContent=tab!==2?'':`Local transfer functions · fixed speed, small disturbances, no saturation or gusts
 Q = ½ρV² = ${fmt(d.Q)} Pa    ρ = 1.225 kg/m³    CLα = 5.5/rad
-m = ${Math.round(d.m)} kg    S = ${d.S} m²    c = ${fmt(d.c)} m    Iyy = 14m + 200000 E = ${Math.round(d.I)} kg m²
+m = ${Math.round(d.m)} kg    S = ${d.S} m²    c = ${fmt(d.c)} m    Iyy = 14 mref + 200000 E = ${Math.round(d.I)} kg m²
 E = elevator area / 30 m² = ${fmt(d.E)}    stk = 0.32 E × fractional stick travel
-T₂ = m/(Q S CLα) = ${d.T.toFixed(6)}   (game convention treats this number as seconds)
-With Q as dynamic pressure this expression has units s²/m. A physical time constant would include V.
+T₂ = m V/(Q S CLα) = ${d.T.toFixed(5)} s    V = ${ref} m/s    q zero = −1/T₂ = ${fmt(-1/d.T)} s⁻¹
 Cmα = 5.5(CG/100 − .25) − .86(420/S)(8/c) = ${fmt(d.ma)}
 Cmq = −9.5(420/S)(8/c)² = ${fmt(d.mq)}    F = Q S c / Iyy = ${fmt(d.F)}
-K = ωsp² = −F Cmα = ${fmt(d.K)}    B = 2ζωsp = −F Cmq c/(2V) = ${fmt(d.B)}
-Open loop     D₀(s) = s² + B s + K = s² + ${fmt(d.B)}s + (${fmt(d.K)})
-Feedback     u = stk − Kq q − Kα Δα     Kq = ${p.kq}, Kα = ${p.ka}
-Closed loop   D(s) = D₀(s) + K [Kq(T₂s + 1) + Kα T₂] = s² + ${fmt(d.damping)}s + (${fmt(d.stiffness)})
-Use the selected denominator D₀ or D below. Negative K denotes loss of restoring stiffness.
-q/stk = K(T₂s + 1)/D
-Δα/stk = (q/stk)/(s + 1/T₂) = K T₂/D
-Δθ = q/s    Δγ = Δθ − Δα    Δγ/stk = K/(s D)
+Mα₀ = −F Cmα = ${fmt(d.K)} s⁻²    Mq₀ = −F Cmq c/(2V) = ${fmt(d.B)} s⁻¹
+Open loop     Mα = Mα₀    Mq = Mq₀
+Closed loop   Mα = Mα₀ + Kα = ${fmt(d.stiffness)} s⁻²    Mq = Mq₀ + Kq = ${fmt(d.damping)} s⁻¹
+ωsp = √Mα    ζ = Mq/(2ωsp)    D(s) = s² + Mq s + Mα
+Open D₀(s) = s² + ${fmt(d.B)}s + (${fmt(d.K)})    Closed D(s) = s² + ${fmt(d.damping)}s + (${fmt(d.stiffness)})
+Use each loop’s Mα and Mq in its own transfer functions. Negative Mα gives an unstable pair.
+q/stk = Mα(T₂s + 1)/D
+Δα/stk = (q/stk)/(s + 1/T₂) = Mα T₂/D
+γ = θ − α    Δθ = q/s    Δγ/stk = Mα/(s D)
 The integrator in γ represents a changing flight path under a sustained step.
 Flight schedules coefficients with speed and adds trim changes, gear drag, gusts and stall loss.`
 }
@@ -36,7 +36,7 @@ function panel(i){
  document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'active':'')
  $('lab').hidden=!i;$('title').textContent=i===2?'Dynamics lab · sandbox':'Airframe & avionics'
  $('params').replaceChildren();$('shop').replaceChildren()
- for(let [k,name,min,max,inc] of [['mass','Base mass · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq',0,i===2?4:save.kq,.05],['ka','Angle of attack Kα · 1/s',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
+ for(let [k,name,min,max,inc] of [['mass','Mass for T₂ · t',160,235,5],['wing','Wing · m²',320,540,5],['tail','Elevator · m²',15,48,1],['cg','CG · % MAC',15,46,1],['kq','Pitch rate Kq · s⁻¹',0,i===2?4:save.kq,.05],['ka','AoA Kα · s⁻²',0,i===2?2:save.ka,.05],['ref','Analysis speed · m/s',60,175,1]]){
  if(k==='ref'&&i!==2)continue
  let l=document.createElement('label');l.innerHTML=name+'<output></output><input type=range min='+min+' max='+max+' step='+inc+' value='+(p[k]??ref)+'>'
  let el=l.lastChild;l.querySelector('output').value=el.value
@@ -52,6 +52,7 @@ const song=$('song')
 let soundOn=save.music!==false
 song.volume=.22
 function music(){
+ engineSound()
  $('music').textContent=soundOn?'♫ On':'♫ Off'
  if(mode==='run'&&soundOn)song.play().catch(()=>{$('music').textContent='♫ Play'})
  else song.pause()
@@ -76,13 +77,14 @@ onkeydown=e=>{
  let k=e.key.length===1?e.key.toLowerCase():e.key
  if(e.target.matches('input,select')&&tab)return
  if(e.target.matches('select')&&['ArrowUp','ArrowDown',' '].includes(k))return
- if(['ArrowUp','ArrowDown',' ','w','s','r','g','b','m'].includes(k)){
+ if(['ArrowUp','ArrowDown',' ','w','s','r','g','b','m','e'].includes(k)){
   e.preventDefault();keys[k]=true
   if(!e.repeat){
    if(k===' ')toggle()
    if(k==='r')reset()
    if(k==='g')gear()
    if(k==='b')brake()
+   if(k==='e')$('engine').click()
    if(k==='m')$('music').click()
   }
  }
@@ -92,7 +94,7 @@ onblur=()=>{releaseControls();if(mode==='run')pause()}
 function finish(msg,ok=false){
  mode='over';$('start').textContent='Fly again';music()
  if(ok){
-   const short=landingBonus(s.dist),bonus=10+Math.floor((p.mass-160)/5)+short
+   const short=landingBonus(s.dist),bonus=16+short
    save.coins+=bonus;save.best[mission]=Math.max(save.best[mission],earned+bonus)
    msg+=' · '+Math.round(s.dist)+' m roll · +'+bonus+' coins ('+short+' short-roll) · Best '+save.best[mission];bank()
  }

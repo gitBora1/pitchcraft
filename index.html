@@ -77,6 +77,8 @@ figure{padding:11px 7px}figcaption{font-size:14px}figure b,#peakQ{font-size:12px
 @media(max-width:700px) and (min-height:650px){#lab.admin #params{position:sticky;top:0}#experiment{position:sticky;top:218px;background:#12253b;z-index:1}}
 #roots{white-space:pre-line}
 @media(max-width:700px){#stability,#tuning{flex:1 0 100%}#analysis .row{gap:5px}#experiment{top:0;position:static}}
+#engine{min-width:85px}#engine[aria-pressed=true]{color:#83eedb}
+@media(max-width:700px),(max-height:540px){#engine{min-width:60px}#systems{gap:3px}#systems button,#systems select,#systems label{padding:7px 4px}}
 </style>
 <header><strong><em>✈</em> PITCHCRAFT</strong><nav><button class=active>Flight</button><button>Hangar</button><button>Admin</button></nav><span id=wallet></span></header>
 <article id=lab hidden>
@@ -88,7 +90,7 @@ figure{padding:11px 7px}figcaption{font-size:14px}figure b,#peakQ{font-size:12px
 <label>Duration <output id=durationValue></output><input id=duration type=range min=1 max=30 value=12 step=1></label></div>
 <div class=row><span id=stability></span><span id=tuning></span><button id=pin title="Keep these curves and poles for comparison">Set reference</button></div>
 <div class=charts>
-<figure><figcaption>Pole map <small>Imaginary (rad/s)</small></figcaption><svg role=img aria-label="Pole map for pitch rate, angle of attack and flight path" id=poles viewBox="0 0 360 218"></svg><b id=roots></b></figure>
+<figure><figcaption>Poles &amp; zero <small>Imaginary (rad/s)</small></figcaption><svg role=img aria-label="Pole map for pitch rate, angle of attack and flight path" id=poles viewBox="0 0 360 218"></svg><b id=roots></b></figure>
 <figure><figcaption>Pitch rate · q <small>°/s</small></figcaption><svg role=img aria-label="Pitch rate step response" id=rate viewBox="0 0 360 218"></svg><b id=peakQ></b></figure>
 <figure><figcaption>Angle of attack · Δα <small>° from trim</small></figcaption><svg role=img aria-label="Angle of attack step response" id=alpha viewBox="0 0 360 218"></svg><b id=peakA></b></figure>
 <figure><figcaption>Flight path · Δγ <small>° from trim</small></figcaption><svg role=img aria-label="Flight path step response" id=path viewBox="0 0 360 218"></svg><b id=peakG></b></figure>
@@ -96,6 +98,7 @@ figure{padding:11px 7px}figcaption{font-size:14px}figure b,#peakQ{font-size:12px
 <details><summary>Model &amp; equations</summary><pre id=math></pre></details>
 </div>
 <p id=note></p></article>
+<audio id=engineAudio loop preload="auto" src="turbofan.mp3"></audio>
 <audio id=song loop preload="none" src="skyline.mp3"></audio>
 <div id=cockpit><canvas width=1200 height=480 id=scene></canvas>
 <section id=deck>
@@ -108,7 +111,7 @@ figure{padding:11px 7px}figcaption{font-size:14px}figure b,#peakQ{font-size:12px
 <button id=gear>G · Gear Down</button><button id=brake>B · Brake</button>
 <label><input type=checkbox id=overlay checked> HUD</label>
 <select aria-label="Simulation speed" id=pace><option value=1>1×</option><option value=1.75 selected>1.75×</option><option value=2.5>2.5×</option></select>
-<button id=music>♫ On</button>
+<button id=engine title="Toggle engine noise (E)">Engine on</button><button id=music>♫ On</button>
 <span id=guide>θ Pitch · γ Flight path · α AoA &nbsp; / &nbsp; Brake after touchdown for up to 30 extra coins</span>
-</div><footer><div id=keys><kbd>W</kbd> <kbd>S</kbd> Throttle &nbsp; <kbd>↓</kbd> Pull &nbsp; <kbd>↑</kbd> Push &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; R to restart</div><span class=touch>Slide THR up to accelerate. Drag STICK down to pull, up to push. Release to center.</span><a href="v1.2.0.html">v1.2.0</a></footer>
-<script src=model.js></script><script src=analysis.js></script><script src=game.js></script><script src=plots.js></script><script src=levers.js></script><script src=hud.js></script><script src=draw.js></script></html>
+</div><footer><div id=keys><kbd>W</kbd> <kbd>S</kbd> Throttle &nbsp; <kbd>↓</kbd> Pull &nbsp; <kbd>↑</kbd> Push &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; R to restart</div><span class=touch>Slide THR up to accelerate. Drag STICK down to pull, up to push. Release to center.</span><a href="v1.3.0.html">v1.3.0</a></footer>
+<script src=model.js></script><script src=analysis.js></script><script src=game.js></script><script src=engine.js></script><script src=plots.js></script><script src=levers.js></script><script src=hud.js></script><script src=draw.js></script></html>
